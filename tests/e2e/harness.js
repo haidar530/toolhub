@@ -10,10 +10,11 @@ export const out = path.resolve(import.meta.dirname, 'output');
 let app;
 export async function init() { app = await start(Number(process.env.E2E_PORT || 4400)); return app; }
 export async function run(name, slug, fn, opts = {}) {
+  const url0 = slug === '' ? '/' : '/' + slug + '/';
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(slug)) return;
-  const { page, context, errors } = await open(app.browser, app.base + '/' + slug + '/', { permissions: ['clipboard-read', 'clipboard-write'], ...opts });
+  const { page, context, errors } = await open(app.browser, app.base + url0, { permissions: ['clipboard-read', 'clipboard-write'], ...opts });
   try {
-    await page.waitForFunction(() => { const r = document.getElementById('tool-root'); return r && !r.querySelector('.tool-loading'); }, null, { timeout: 15000 });
+    if (slug !== '') await page.waitForFunction(() => { const r = document.getElementById('tool-root'); return r && !r.querySelector('.tool-loading'); }, null, { timeout: 15000 });
     await fn(page, { root: page.locator('#tool-root'), base: app.base, browser: app.browser });
     const real = errors.filter((e) => !(opts.allowErrors || []).some((a) => e.includes(a)));
     if (real.length) throw new Error('runtime errors: ' + real.join(' | ').slice(0, 300));

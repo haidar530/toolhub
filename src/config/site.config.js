@@ -12,7 +12,7 @@ export const site = {
   pinterestImage: '/images/pin-default.png', // 1000x1500 (2:3, generated at build time)
   // Production origin used for canonical URLs, sitemap and Open Graph. Change when a custom domain is bought.
   domain: 'https://toolhub-5a1.pages.dev',
-  contactEmail: 'contact@example.com', // PLACEHOLDER: replace with a real mailbox before launch
+  contactEmail: 'frazhaidarrajpoot@gmail.com',
   social: {
     // Leave empty until real profiles exist. Empty values are not rendered.
     pinterest: '',
