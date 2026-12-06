@@ -1,0 +1,5 @@
+import { h, copyButton } from '../ui.js';
+import { rgbToHex, rgbToHsl, parseHex } from '../../engines/design/color.js';
+export const formats = (hex) => { const { r, g, b, a } = parseHex(hex); const hsl = rgbToHsl(r, g, b); const H = '#' + [r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase(); return [['HEX', H], ['RGB', a < 1 ? `rgba(${r}, ${g}, ${b}, ${a})` : `rgb(${r}, ${g}, ${b})`], ['HSL', `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`], ['CSS (comma-free)', `rgb(${r} ${g} ${b})`]]; };
+export function resultRows(hex) { return h('div', { class: 'grid', style: { gap: '.5rem' } }, formats(hex).map(([k, v]) => h('div', { class: 'card', style: { padding: '.6rem .9rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' } }, h('div', {}, h('div', { class: 'hint' }, k), h('code', { style: { fontSize: '1rem' } }, v)), copyButton(() => v)))); }
+export const swatch = (hex, size = 120) => h('div', { style: { height: size + 'px', borderRadius: '14px', background: hex, border: '1px solid var(--border)' }, role: 'img', 'aria-label': `Color ${hex}` });

@@ -1,0 +1,43 @@
+// Generates invoice/receipt PDFs with pdf-lib (standard Helvetica: WinAnsi/Latin characters only).
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { invoiceTotals } from '../business/business.js';
+export const winAnsi = (s) => String(s ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/\r/g, '').replace(/[^\n\x20-\x7e -ÿ€]/g, '?');
+export const hasUnsupported = (s) => /[^\n\r\x20-\x7e -ÿ€‘’“”–—…]/.test(String(s ?? ''));
+function wrap(font, text, size, width) {
+  const out = [];
+  for (const para of winAnsi(text).split('\n')) {
+    let line = '';
+    for (const word of para.split(' ')) { const t = line ? line + ' ' + word : word; if (font.widthOfTextAtSize(t, size) <= width) line = t; else { if (line) out.push(line); line = word; } }
+    out.push(line);
+  }
+  return out;
+}
+export const money = (n, cur) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(n); } catch { return `${cur} ${n.toFixed(2)}`; } };
+/** doc: { kind:'invoice'|'receipt', number, date, due, from:{name,address}, to:{name,address}, items:[{desc,qty,price}], discountPct, taxPct, shipping, currency, notes } */
+export async function buildDocumentPdf(doc) {
+  const t = invoiceTotals({ items: doc.items, discountPct: doc.discountPct || 0, discountFixed: doc.discountFixed || 0, taxPct: doc.taxPct || 0, shipping: doc.shipping || 0 });
+  const pdf = await PDFDocument.create(); const font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28, H = 841.89, M = 48; let page = pdf.addPage([W, H]); let y = H - M; const ink = rgb(0.06, 0.09, 0.16), grey = rgb(0.4, 0.45, 0.52), accent = rgb(0.145, 0.388, 0.922);
+  const text = (s, x, yy, size = 10, f = font, color = ink) => page.drawText(winAnsi(s), { x, y: yy, size, font: f, color });
+  const right = (s, xr, yy, size = 10, f = font, color = ink) => { const w = f.widthOfTextAtSize(winAnsi(s), size); text(s, xr - w, yy, size, f, color); };
+  text(doc.kind === 'receipt' ? 'RECEIPT' : 'INVOICE', M, y - 18, 24, bold, accent); right(`# ${doc.number || ''}`, W - M, y - 14, 12, bold);
+  right(`Date: ${doc.date || ''}`, W - M, y - 30, 10, font, grey); if (doc.kind !== 'receipt' && doc.due) right(`Due: ${doc.due}`, W - M, y - 44, 10, font, grey);
+  y -= 70;
+  const block = (label, p, x) => { text(label, x, y, 9, bold, grey); let yy = y - 14; text(p.name || '', x, yy, 11, bold); for (const l of wrap(font, p.address || '', 10, 220)) { yy -= 13; text(l, x, yy, 10); } return yy; };
+  const y1 = block(doc.kind === 'receipt' ? 'SOLD BY' : 'FROM', doc.from || {}, M), y2 = block(doc.kind === 'receipt' ? 'CUSTOMER' : 'BILL TO', doc.to || {}, W / 2 + 10); y = Math.min(y1, y2) - 30;
+  const cols = { desc: M, qty: 340, price: 410, amt: W - M };
+  const header = () => { page.drawRectangle({ x: M - 6, y: y - 6, width: W - 2 * M + 12, height: 22, color: rgb(0.94, 0.96, 0.99) }); text('Description', cols.desc, y, 9, bold, grey); right('Qty', cols.qty + 20, y, 9, bold, grey); right('Unit price', cols.price + 55, y, 9, bold, grey); right('Amount', cols.amt, y, 9, bold, grey); y -= 24; };
+  header();
+  for (const l of t.lines) {
+    const lines = wrap(font, l.desc || '', 10, 270); if (y - lines.length * 13 < M + 150) { page = pdf.addPage([W, H]); y = H - M; header(); }
+    lines.forEach((ln, i) => { text(ln, cols.desc, y - i * 13, 10); }); right(String(l.qty), cols.qty + 20, y, 10); right(money(Number(l.price), doc.currency), cols.price + 55, y, 10); right(money(l.amount, doc.currency), cols.amt, y, 10);
+    y -= Math.max(1, lines.length) * 13 + 8; page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: rgb(0.89, 0.91, 0.94) });
+  }
+  if (y < M + 140) { page = pdf.addPage([W, H]); y = H - M; }
+  y -= 12; const row = (label, val, f = font, size = 10) => { text(label, 360, y, size, f); right(val, cols.amt, y, size, f); y -= 16; };
+  row('Subtotal', money(t.subtotal, doc.currency)); if (t.discount) row(`Discount${doc.discountPct ? ` (${doc.discountPct}%)` : ''}`, '-' + money(t.discount, doc.currency)); if (doc.taxPct) row(`Tax (${doc.taxPct}%)`, money(t.tax, doc.currency)); if (t.shipping) row('Shipping', money(t.shipping, doc.currency));
+  page.drawLine({ start: { x: 360, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 1, color: ink }); y -= 4; row('Total', money(t.total, doc.currency), bold, 13);
+  if (doc.notes) { y -= 16; text('Notes', M, y, 9, bold, grey); y -= 14; for (const l of wrap(font, doc.notes, 10, W - 2 * M)) { if (y < M) { page = pdf.addPage([W, H]); y = H - M; } text(l, M, y, 10); y -= 13; } }
+  pdf.setTitle(`${doc.kind === 'receipt' ? 'Receipt' : 'Invoice'} ${doc.number || ''}`); pdf.setProducer('Generated in the browser'); pdf.setCreator('');
+  return { bytes: await pdf.save(), totals: t };
+}

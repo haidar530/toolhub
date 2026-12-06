@@ -1,0 +1,10 @@
+import { h, button, copyButton, download, field, selectEl, statusBox } from '../ui.js';
+import { sitemapXml } from '../../engines/seo/seo.js';
+export default (root) => {
+  const ta = h('textarea', { class: 'mono', style: { minHeight: '180px' }, 'aria-label': 'URLs', placeholder: 'https://example.com/\nhttps://example.com/about/\nhttps://example.com/contact/' });
+  const cf = selectEl([['', 'Do not include'], ['always', 'always'], ['hourly', 'hourly'], ['daily', 'daily'], ['weekly', 'weekly'], ['monthly', 'monthly'], ['yearly', 'yearly'], ['never', 'never']], ''); const pr = h('input', { type: 'number', min: 0, max: 1, step: 0.1, placeholder: 'e.g. 0.8' }); const lm = h('input', { type: 'date' });
+  const out = h('textarea', { class: 'mono', readOnly: true, style: { minHeight: '220px' }, 'aria-label': 'sitemap.xml' }); const msg = statusBox();
+  function run() { msg.clear(); if (!ta.value.trim()) { out.value = ''; return; } try { out.value = sitemapXml(ta.value.split(/\r?\n/), { changefreq: cf.value, priority: pr.value, lastmod: lm.value }); const n = (out.value.match(/<url>/g) || []).length; msg.set('ok', `${n} unique URL${n === 1 ? '' : 's'} in the sitemap.`); } catch (e) { out.value = ''; msg.set('err', e.message); } }
+  [ta, cf, pr, lm].forEach((e) => e.addEventListener('input', run));
+  root.append(field('Page URLs (one per line)', ta, 'Use full URLs including https://. All URLs should be on the same site. Duplicates are removed.'), h('div', { class: 'row' }, field('Change frequency (optional)', cf), field('Priority (optional)', pr), field('Last modified (optional)', lm)), msg, field('sitemap.xml', out), h('div', { class: 'actions' }, copyButton(() => out.value, 'Copy XML'), button('Download sitemap.xml', () => out.value && download(new Blob([out.value], { type: 'application/xml' }), 'sitemap.xml'))), h('p', { class: 'hint' }, 'Upload sitemap.xml to your site root, reference it in robots.txt and submit it in Google Search Console. Google ignores changefreq and priority, so they are optional.'));
+};

@@ -1,0 +1,10 @@
+import { h, button, copyButton, download, field, selectEl, statusBox, stat } from '../ui.js';
+import { formatJson, minifyJson, parseJson, describeJson } from '../../engines/developer/json.js';
+export default (root) => {
+  const input = h('textarea', { class: 'mono', style: { minHeight: '260px' }, spellcheck: false, 'aria-label': 'JSON input', placeholder: '{"paste":"your JSON here"}' });
+  const out = h('textarea', { class: 'mono', style: { minHeight: '260px' }, readOnly: true, 'aria-label': 'Formatted JSON' });
+  const indent = selectEl([['2', '2 spaces'], ['4', '4 spaces'], ['tab', 'Tab']], '2'); const sort = h('input', { type: 'checkbox' }); const msg = statusBox(); const info = h('div', { class: 'stats' });
+  const place = (r) => { msg.clear(); info.replaceChildren(); if (!r.ok) { out.value = ''; msg.set('err', `${r.message}${r.line ? ` (line ${r.line}, column ${r.column})` : ''}`); return false; } out.value = r.text; const d = describeJson(JSON.parse(r.text)); info.append(stat('Type', d.type), stat('Top-level size', d.size), stat('Total keys', d.totalKeys), stat('Max depth', d.depth), stat('Output size', out.value.length.toLocaleString() + ' chars')); msg.set('ok', 'Valid JSON.'); return true; };
+  const fmt = () => place(formatJson(input.value, { indent: indent.value === 'tab' ? 'tab' : Number(indent.value), sortKeys: sort.checked }));
+  root.append(h('div', { class: 'cols-2' }, h('div', {}, field('Input', input)), h('div', {}, field('Output', out))), h('div', { class: 'row' }, field('Indentation', indent), h('label', { class: 'check', style: { alignSelf: 'end' } }, sort, 'Sort keys alphabetically')), h('div', { class: 'actions' }, button('Format', fmt, 'btn-primary'), button('Minify', () => place(minifyJson(input.value))), copyButton(() => out.value), button('Download .json', () => out.value && download(new Blob([out.value], { type: 'application/json' }), 'formatted.json')), button('Clear', () => { input.value = ''; out.value = ''; msg.clear(); info.replaceChildren(); })), msg, info);
+};

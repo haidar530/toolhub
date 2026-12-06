@@ -1,0 +1,12 @@
+import { h, button, copyButton, field, statusBox } from '../ui.js';
+import { metaTags } from '../../engines/seo/seo.js';
+export default (root) => {
+  const i = (v = '', ph = '') => h('input', { type: 'text', value: v, placeholder: ph });
+  const title = i('Free Online Tools', 'Page title'), desc = h('textarea', { style: { minHeight: '90px' }, placeholder: 'A short summary of the page (about 120–160 characters)' }), kw = i('', 'keyword one, keyword two'), author = i(), url = i('', 'https://example.com/page/'), image = i('', 'https://example.com/share.png'), site = i();
+  const og = h('input', { type: 'checkbox', checked: true }), tw = h('input', { type: 'checkbox', checked: true }), noindex = h('input', { type: 'checkbox' }), nofollow = h('input', { type: 'checkbox' });
+  const out = h('textarea', { class: 'mono', readOnly: true, style: { minHeight: '260px' }, 'aria-label': 'Generated meta tags' }); const msg = statusBox(); const counts = h('p', { class: 'hint', 'aria-live': 'polite' });
+  function run() { msg.clear(); counts.textContent = `Title: ${title.value.length} characters · Description: ${desc.value.length} characters`; try { const r = metaTags({ title: title.value.trim(), description: desc.value.trim(), keywords: kw.value.trim(), author: author.value.trim(), url: url.value.trim(), image: image.value.trim(), siteName: site.value.trim(), og: og.checked, twitter: tw.checked, noindex: noindex.checked, nofollow: nofollow.checked }); out.value = r.html; if (r.warnings.length) msg.set('warn', r.warnings.join(' ')); } catch (e) { out.value = ''; msg.set('err', e.message); } }
+  [title, desc, kw, author, url, image, site, og, tw, noindex, nofollow].forEach((e) => e.addEventListener('input', run));
+  root.append(h('div', { class: 'cols-2' }, h('div', {}, field('Page title', title), field('Meta description', desc), counts, field('Canonical URL', url), field('Share image URL', image, 'Use a full https:// URL. 1200×630 works well for most platforms.'), field('Site name', site), field('Keywords (optional)', kw, 'Search engines such as Google ignore the keywords tag. Included only if you want it.'), field('Author (optional)', author), h('div', { class: 'row' }, h('label', { class: 'check' }, og, 'Open Graph tags'), h('label', { class: 'check' }, tw, 'Twitter card tags'), h('label', { class: 'check' }, noindex, 'noindex'), h('label', { class: 'check' }, nofollow, 'nofollow'))), h('div', {}, field('HTML to paste in <head>', out), msg, h('div', { class: 'actions' }, copyButton(() => out.value, 'Copy HTML')))));
+  run();
+};

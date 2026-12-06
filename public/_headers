@@ -1,0 +1,30 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: __CSP__
+
+# Content-hashed files can be cached forever.
+/assets/main-*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/tool-page-*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/site-*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/media/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Fixed-name files (workers, OCR/PDF/ONNX runtimes, models): revalidate after a week.
+/assets/vendor/*
+  Cache-Control: public, max-age=604800
+/assets/*.worker.js
+  Cache-Control: public, max-age=86400
+/models/*
+  Cache-Control: public, max-age=604800
+
+/images/*
+  Cache-Control: public, max-age=604800

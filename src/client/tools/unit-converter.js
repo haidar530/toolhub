@@ -1,0 +1,9 @@
+import { h, field, selectEl, button, copyButton, statusBox } from '../ui.js';
+import { UNITS, convert, formatResult } from '../../engines/utility/units.js';
+export default (root) => {
+  const cat = selectEl(Object.keys(UNITS).map((k) => [k, k]), 'Length'); const val = h('input', { type: 'number', value: 1, step: 'any', inputmode: 'decimal', 'aria-label': 'Value' }); const from = selectEl([]), to = selectEl([]); const out = h('div', { class: 'big-result', 'aria-live': 'polite' }); const msg = statusBox(); const table = h('div');
+  function fill() { const names = Object.keys(UNITS[cat.value].units); from.replaceChildren(...names.map((n) => h('option', { value: n }, n))); to.replaceChildren(...names.map((n) => h('option', { value: n }, n))); from.value = names[0]; to.value = names[1] || names[0]; run(); }
+  function run() { msg.clear(); out.textContent = ''; table.replaceChildren(); const v = val.value === '' ? NaN : Number(val.value); try { const r = convert(cat.value, from.value, to.value, v); out.textContent = `${formatResult(v)} ${from.value} = ${formatResult(r)} ${to.value}`; const names = Object.keys(UNITS[cat.value].units); table.append(h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('tbody', {}, names.map((n) => h('tr', {}, h('th', { scope: 'row' }, n), h('td', {}, formatResult(convert(cat.value, from.value, n, v))))))))); } catch (e) { msg.set('err', e.message); } }
+  cat.addEventListener('change', fill); [val, from, to].forEach((e) => e.addEventListener('input', run));
+  root.append(field('Category', cat), h('div', { class: 'row', style: { alignItems: 'end' } }, field('Value', val), field('From', from), button('⇄ Swap', () => { [from.value, to.value] = [to.value, from.value]; run(); }), field('To', to)), msg, out, h('div', { class: 'actions' }, copyButton(() => out.textContent)), h('h2', { style: { fontSize: '1.05rem', marginTop: '1rem' } }, 'All units'), table); fill();
+};
