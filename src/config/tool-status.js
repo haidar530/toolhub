@@ -108,4 +108,8 @@ export const toolStatus = {
   'photo-collage-maker': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
   'favicon-generator': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
   'meme-generator': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'heic-to-jpg': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'heic-to-png': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'image-to-text': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'image-background-remover': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
 };
