@@ -26,6 +26,7 @@ export const legalPages = {
       { h: 'No warranty', p: ['The tools are provided “as is” and “as available”. Results are produced by software that may contain errors. Always check important output, such as converted documents, generated files and calculation results, before relying on it.'] },
       { h: 'Limitation of liability', p: ['To the extent permitted by law, the site owner is not liable for losses arising from the use of, or inability to use, the tools. This clause is a draft and should be reviewed for your jurisdiction.'] },
       { h: 'Changes', p: ['Tools and these terms may change over time. Continued use after a change means you accept the updated terms.'] },
+      { h: 'Contact', p: [`Questions about these terms can be sent to ${site.contactEmail}.`] },
     ],
   },
   disclaimer: {

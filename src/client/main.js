@@ -9,7 +9,11 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (e) => {
 
 // ---- Mobile menu + dropdown
 const nav = $('#site-nav'); const mt = $('[data-menu-toggle]');
-mt?.addEventListener('click', () => { const o = nav.classList.toggle('open'); mt.setAttribute('aria-expanded', o); mt.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); });
+const setMenu = (o) => { nav.classList.toggle('open', o); document.body.classList.toggle('menu-open', o); mt?.setAttribute('aria-expanded', o); mt?.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); };
+mt?.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+nav?.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav?.classList.contains('open')) { setMenu(false); mt?.focus(); } });
+matchMedia('(min-width:821px)').addEventListener?.('change', (e) => { if (e.matches) setMenu(false); });
 const dd = $('.dropdown'); const ddBtn = $('.dropdown .nav-btn');
 const ddSet = (o) => { dd.classList.toggle('open', o); ddBtn.setAttribute('aria-expanded', o); };
 ddBtn?.addEventListener('click', () => ddSet(!dd.classList.contains('open')));

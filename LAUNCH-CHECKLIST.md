@@ -6,7 +6,7 @@ Owner decisions and tasks before going public. Unchecked means not done.
 - [ ] Final brand name and domain (trademark and availability checks).
 - [ ] HEIC tools (currently disabled): accept the libheif LGPL terms and re-enable, or leave disabled (LICENSES.md).
 - [ ] Approve creating a GitHub repo and deploying to Cloudflare Pages.
-- [ ] Real contact email / form provider for the Contact page.
+- [x] Contact email set to frazhaidarrajpoot@gmail.com (no contact form; add one later if wanted).
 
 ## Content and legal
 - [ ] Legal drafts reviewed by a qualified person.

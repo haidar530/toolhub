@@ -8,6 +8,7 @@ import { categoryContent } from '../content/category-content.js';
 import { legalPages } from '../content/legal.js';
 
 const list = (a) => (a?.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+const mailLink = (html) => html.split(esc(site.contactEmail)).join(`<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>`);
 const paras = (a) => (a || []).map((p) => `<p>${esc(p)}</p>`).join('');
 
 export function homeFaqs() {
@@ -145,7 +146,7 @@ ${moreArticles.length ? `<h2>Related articles</h2><div class="grid grid-articles
 export function legalPage(key, { assets }) {
   const p = legalPages[key];
   const bc = breadcrumbs([{ name: 'Home', url: '/' }, { name: p.title, url: `/${key}/` }]);
-  const body = `<div class="container">${bc.html}<div class="page-head"><h1>${esc(p.title)}</h1>${p.draft ? `<p class="status warn">${icon('triangle-alert')}<span><strong>Draft for owner review.</strong> This text was prepared as a starting point and is not legal advice. Review it (ideally with a qualified professional) before launch. Last updated ${esc(site.legalLastUpdated)}.</span></p>` : ''}</div><div class="prose">${p.sections.map((s) => `<h2>${esc(s.h)}</h2>${paras(s.p)}${s.ul ? list(s.ul) : ''}`).join('')}</div></div>`;
+  const body = `<div class="container">${bc.html}<div class="page-head"><h1>${esc(p.title)}</h1>${p.draft ? `<p class="status warn">${icon('triangle-alert')}<span><strong>Draft for owner review.</strong> This text was prepared as a starting point and is not legal advice. Review it (ideally with a qualified professional) before launch. Last updated ${esc(site.legalLastUpdated)}.</span></p>` : ''}</div><div class="prose">${p.sections.map((s) => `<h2>${esc(s.h)}</h2>${mailLink(paras(s.p))}${s.ul ? mailLink(list(s.ul)) : ''}`).join('')}</div></div>`;
   return page({ title: p.title, description: p.description, path: `/${key}/`, body, assets, ld: [bc.ld] });
 }
 

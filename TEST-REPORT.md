@@ -13,11 +13,12 @@ Only results actually observed are listed. Last full run (after disabling the HE
 | E2E PDFs | `tests/e2e/pdfs.js` | 19 / 19 |
 | E2E design | `tests/e2e/design.js` | 7 / 7 |
 | E2E ML tools (OCR, background remover) | `tests/e2e/ml.js` | 3 / 3 |
+| E2E layout: mobile menu at 320/375/390/414/768 px in light and dark, desktop nav, contact email links | `tests/e2e/layout.js` | 15 / 15 |
 | HEIC tools (disabled) | `HEIC=1 node tests/e2e/ml.js` | 4 / 4 passed before the tools were disabled; not part of the current run |
 | Static lint of built HTML | `npm run lint` | 0 errors, 7 warnings (titles over 70 characters) |
 | Internal link check | `npm run check-links` | 6,035 references, 0 broken |
 
-Total E2E in the current configuration: 383 / 383. The smoke total counts several checks per page.
+Total E2E in the current configuration: 398 / 398. The smoke total counts several checks per page.
 
 ## What "real output" means here
 Tool tests do not just check that a page renders. They feed real files and verify the downloaded bytes: images are decoded again and pixels sampled; compressed files are checked against byte targets; PDFs are re-opened with pdf.js and page counts, text and drawing operators checked; ZIPs are unzipped; a real HEIC file (created with pillow-heif) is decoded and its two colours checked; OCR is checked against text drawn into an image; the background remover is checked for an opaque subject and transparent corners. Bugs found by these tests during development were fixed (see git history).
