@@ -10,6 +10,7 @@ export const out = path.resolve(import.meta.dirname, 'output');
 let app;
 export async function init() { app = await start(Number(process.env.E2E_PORT || 4400)); return app; }
 export async function run(name, slug, fn, opts = {}) {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(slug)) return;
   const { page, context, errors } = await open(app.browser, app.base + '/' + slug + '/', { permissions: ['clipboard-read', 'clipboard-write'], ...opts });
   try {
     await page.waitForFunction(() => { const r = document.getElementById('tool-root'); return r && !r.querySelector('.tool-loading'); }, null, { timeout: 15000 });
