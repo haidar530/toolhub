@@ -1,0 +1,129 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { unzipSync, strFromU8 } from 'fflate';
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
+import { init, run, finish, eq, has, ok, saveDownload, out } from './harness.js';
+import { mk, put, probe, expectPx } from './imgutil.js';
+import { pdfText, pdfPageTexts } from './pdfutil.js';
+import { makePdf, imageOnlyPdf, pdfInfo, pageImages } from './pdfutil.js';
+await init(); fs.mkdirSync(out, { recursive: true });
+const pdfFile = (buf, name = 'doc.pdf') => ({ name, mimeType: 'application/pdf', buffer: buf });
+const upload = async (p, files) => { await p.locator('#tool-root input[type=file]').first().setInputFiles(files); };
+const waitRows = (p, n) => p.waitForFunction((n) => document.querySelectorAll('#tool-root .file-list .file-row').length >= n, n, { timeout: 20000 });
+const go = (root, name) => root.getByRole('button', { name }).click();
+const dlRow = (p, root, i = 0) => saveDownload(p, () => root.locator('.file-row button', { hasText: 'Download' }).nth(i).click());
+const resultsReady = (p) => p.waitForFunction(() => [...document.querySelectorAll('#tool-root .file-row button')].some((b) => b.textContent.startsWith('Download')), null, { timeout: 60000 });
+const text = (p) => p.locator('#tool-root').innerText();
+const nums = (arr) => arr.map((s) => (s.match(/\d+/) || ['?'])[0]);
+
+await run('merges in the chosen order; reorder and remove work', 'merge-pdf', async (p, { root }) => {
+  await upload(p, [pdfFile(await makePdf(2, 'Alpha'), 'a.pdf'), pdfFile(await makePdf(3, 'Beta'), 'b.pdf')]); await waitRows(p, 2); has(await text(p), '2 pages'); has(await text(p), '3 pages');
+  await go(root, 'Merge PDFs'); await resultsReady(p); let d = await dlRow(p, root); eq(d.name, 'merged.pdf'); let t = await pdfPageTexts(d.buf); eq(t.length, 5); has(t[0], 'Alpha 1'); has(t[2], 'Beta 1'); has(t[4], 'Beta 3');
+  await root.getByRole('button', { name: 'Move a.pdf down' }).click(); await go(root, 'Merge PDFs'); await resultsReady(p); d = await dlRow(p, root); t = await pdfPageTexts(d.buf); has(t[0], 'Beta 1'); has(t[3], 'Alpha 1');
+  await root.getByRole('button', { name: 'Remove b.pdf' }).click(); await go(root, 'Merge PDFs'); has(await text(p), 'Add at least 2 PDF files');
+});
+await run('rejects non-PDF and damaged files with clear messages', 'merge-pdf', async (p, { root }) => {
+  await upload(p, [{ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('just text') }]); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('is not a PDF file'));
+  await upload(p, [{ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<< /Broken >>\n') }]); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('could not be read as a PDF'));
+  await upload(p, [{ name: 'pic.pdf', mimeType: 'application/pdf', buffer: await mk(p, { w: 10, h: 10, type: 'image/png' }) }]); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('looks like a PNG'));
+});
+await run('split by ranges / every N / each page', 'split-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(6), 'six.pdf')); await waitRows(p, 1); await root.getByLabel('Page ranges').fill('1-2, 4'); await go(root, 'Split PDF'); await resultsReady(p);
+  let z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(2\)/ }).click()); let e = unzipSync(new Uint8Array(z.buf)); eq(Object.keys(e).sort().join(','), 'six-pages-1-2.pdf,six-pages-4.pdf'); eq((await pdfPageTexts(Buffer.from(e['six-pages-1-2.pdf']))).length, 2); has((await pdfPageTexts(Buffer.from(e['six-pages-4.pdf'])))[0], 'Page 4');
+  await root.getByLabel('Split mode').selectOption('every'); await root.getByLabel('Pages per file').fill('4'); await go(root, 'Split PDF'); await resultsReady(p); eq(await root.locator('.file-list .file-row').count() >= 2, true); z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(2\)/ }).click()); e = unzipSync(new Uint8Array(z.buf)); eq(Object.keys(e).length, 2); eq((await pdfPageTexts(Buffer.from(e['six-pages-1-4.pdf']))).length, 4);
+  await root.getByLabel('Split mode').selectOption('each'); await go(root, 'Split PDF'); await resultsReady(p); z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(6\)/ }).click()); eq(Object.keys(unzipSync(new Uint8Array(z.buf))).length, 6);
+  await root.getByLabel('Split mode').selectOption('ranges'); await root.getByLabel('Page ranges').fill('1-9'); await go(root, 'Split PDF'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist: this PDF has 6 pages'));
+});
+await run('extract keeps order; invalid input explained', 'extract-pdf-pages', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(5), 'f.pdf')); await waitRows(p, 1); await root.getByLabel('Pages to extract').fill('4, 1, last'); await go(root, 'Extract pages'); await resultsReady(p); const d = await dlRow(p, root); eq(d.name, 'f-extracted.pdf'); eq(nums(await pdfPageTexts(d.buf)).join(','), '4,1,5');
+  await root.getByLabel('Pages to extract').fill('0'); await go(root, 'Extract pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist')); await root.getByLabel('Pages to extract').fill('3-1'); await go(root, 'Extract pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('backwards'));
+});
+await run('remove pages; cannot remove all', 'remove-pdf-pages', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(5))); await waitRows(p, 1); await root.getByLabel('Pages to remove').fill('2, 4-5'); await go(root, 'Remove pages'); await resultsReady(p); const d = await dlRow(p, root); eq(nums(await pdfPageTexts(d.buf)).join(','), '1,3');
+  await root.getByLabel('Pages to remove').fill('1-5'); await go(root, 'Remove pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('every page'));
+});
+await run('rotates all or selected pages', 'rotate-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(3))); await waitRows(p, 1); await go(root, 'Rotate PDF'); await resultsReady(p); let d = await dlRow(p, root); let info = await pdfInfo(d.buf); eq(info.pages.map((x) => x.rotate).join(','), '90,90,90'); eq(info.pages[0].w, 400);
+  await root.getByLabel('Apply to').selectOption('range'); await root.getByLabel('Pages to rotate').fill('2'); await root.getByLabel('Rotate by').selectOption('270'); await go(root, 'Rotate PDF'); await resultsReady(p); d = await dlRow(p, root); info = await pdfInfo(d.buf); eq(info.pages.map((x) => x.rotate).join(','), '0,270,0');
+});
+await run('numbers pages with format, start, skip first', 'add-pdf-page-numbers', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(3))); await waitRows(p, 1); await root.getByLabel('Format').selectOption('Page {n} of {total}'); await root.getByLabel('First number', { exact: true }).fill('1'); await root.getByLabel('Do not number the first page (cover)').check(); await go(root, 'Add page numbers'); await resultsReady(p);
+  const d = await dlRow(p, root); const t = await pdfPageTexts(d.buf); ok(!t[0].includes('of 3'), 'cover has no number'); has(t[1], 'Page 2 of 3'); has(t[2], 'Page 3 of 3');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'); const doc = await pdfjs.getDocument({ data: new Uint8Array(d.buf), verbosity: 0 }).promise; const items = (await (await doc.getPage(2)).getTextContent()).items; const n = items.find((i) => i.str.includes('Page 2 of 3')); ok(n && Math.abs(n.transform[4] + n.width / 2 - 150) < 2 && n.transform[5] < 45, 'bottom centre');
+  await root.getByLabel('Position').selectOption('top-right'); await go(root, 'Add page numbers'); await resultsReady(p); const d2 = await dlRow(p, root); const it2 = (await (await (await pdfjs.getDocument({ data: new Uint8Array(d2.buf), verbosity: 0 }).promise).getPage(2)).getTextContent()).items.find((i) => i.str.includes('Page 2 of 3')); ok(it2.transform[4] > 200 && it2.transform[5] > 350, `top right ${it2.transform[4]},${it2.transform[5]}`);
+  await root.getByLabel('Only number these pages').fill('9'); await go(root, 'Add page numbers'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist'));
+});
+
+// ---- images → PDF
+await run('JPG embedded unchanged, page size and reorder', 'jpg-to-pdf', async (p, { root }) => {
+  const a = await mk(p, { w: 800, h: 600, kind: 'noise', q: 0.9 }), b = await mk(p, { w: 300, h: 500, kind: 'noise', q: 0.9 });
+  await upload(p, [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: a }, { name: 'b.jpg', mimeType: 'image/jpeg', buffer: b }]); await waitRows(p, 2); await root.getByRole('button', { name: 'Move b.jpg up' }).click(); await go(root, 'Create PDF'); await resultsReady(p);
+  const d = await dlRow(p, root); const info = await pdfInfo(d.buf); eq(info.count, 2); eq(info.pages[0].w, 595); eq(info.pages[0].h, 842); eq(info.pages[1].w, 842, 'landscape for the wide image'); ok(d.buf.includes(b), 'JPEG b bytes embedded untouched'); ok(d.buf.includes(a), 'JPEG a bytes embedded untouched'); ok(d.buf.indexOf(b) < d.buf.indexOf(a), 'order respected');
+  await root.getByLabel('Page size').selectOption('image'); await go(root, 'Create PDF'); await resultsReady(p); const d2 = await dlRow(p, root); const i2 = await pdfInfo(d2.buf); eq(i2.pages[0].w, 300); eq(i2.pages[0].h, 500);
+  await upload(p, [{ name: 'x.png', mimeType: 'image/png', buffer: await mk(p, { w: 10, h: 10, type: 'image/png' }) }]); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('is not a JPG image file'));
+});
+await run('PNG to PDF', 'png-to-pdf', async (p, { root }) => { await upload(p, [{ name: 'shot.png', mimeType: 'image/png', buffer: await mk(p, { w: 400, h: 300, kind: 'halves', type: 'image/png' }) }]); await waitRows(p, 1); await go(root, 'Create PDF'); await resultsReady(p); const d = await dlRow(p, root); eq(d.name, 'shot.pdf'); eq((await pdfInfo(d.buf)).count, 1); eq((await pageImages(d.buf)).length, 1); });
+await run('mixed formats become pages (webp converted)', 'image-to-pdf', async (p, { root }) => {
+  await upload(p, [{ name: 'a.webp', mimeType: 'image/webp', buffer: await mk(p, { w: 200, h: 200, type: 'image/webp' }) }, { name: 'b.png', mimeType: 'image/png', buffer: await mk(p, { w: 200, h: 100, type: 'image/png' }) }, { name: 'c.jpg', mimeType: 'image/jpeg', buffer: await mk(p, { w: 100, h: 100 }) }]); await waitRows(p, 3); await go(root, 'Create PDF'); await resultsReady(p); const d = await dlRow(p, root); eq((await pdfInfo(d.buf)).count, 3); for (let i = 1; i <= 3; i++) eq((await pageImages(d.buf, i)).length, 1);
+  await upload(p, [{ name: 'doc.txt', mimeType: 'image/png', buffer: Buffer.from('hello') }]); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('not a supported image'));
+});
+await run('text to PDF with wrapping, pages and unsupported characters', 'text-to-pdf', async (p, { root }) => {
+  await root.getByLabel('Text to convert').fill(Array.from({ length: 150 }, (_, i) => `Line ${i} quick brown fox`).join('\n') + '\nCafé 你'); await go(root, 'Create PDF'); await resultsReady(p); const d = await dlRow(p, root); eq(d.name, 'document.pdf'); const info = await pdfInfo(d.buf); ok(info.count >= 3, 'paginated'); const t = (await pdfPageTexts(d.buf)).join(' '); has(t, 'Line 149'); has(t, 'Café'); has(await text(p), 'cannot be shown in the built-in PDF fonts');
+  await root.getByLabel('Text to convert').fill(''); await go(root, 'Create PDF'); has(await text(p), 'Enter some text first'); await root.getByLabel('Text to convert').fill('Hello'); await root.getByLabel('Font', { exact: true }).selectOption('Courier'); await root.getByLabel('Page', { exact: true }).selectOption('Letter'); await go(root, 'Create PDF'); await resultsReady(p); const d2 = await dlRow(p, root); const i2 = await pdfInfo(d2.buf); eq(i2.pages[0].w, 612);
+});
+
+// ---- PDF → text / images
+await run('extracts text with page markers; warns on scanned PDFs', 'pdf-to-text', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(2, 'Chapter'), 'book.pdf')); await p.waitForFunction(() => document.querySelector('#tool-root textarea')?.value.includes('Chapter 2'), null, { timeout: 20000 }); const v = await root.locator('textarea').inputValue(); has(v, '--- Page 1 ---'); has(v, 'Chapter 1 body'); has(await text(p), '2 pages · 6 words · 24 characters');
+  await root.getByLabel('Add a “--- Page n ---” marker between pages').uncheck(); ok(!(await root.locator('textarea').inputValue()).includes('--- Page'), 'markers off'); const d = await saveDownload(p, () => root.getByRole('button', { name: 'Download .txt' }).click()); eq(d.name, 'book.txt'); has(d.buf.toString(), 'Chapter 2 body');
+  await upload(p, pdfFile(await imageOnlyPdf(await mk(p, { w: 50, h: 50, type: 'image/png', kind: 'flat' })), 'scan.pdf')); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('No text was found'));
+});
+for (const [slug, type, mime] of [['pdf-to-jpg', 'jpg', 'image/jpeg'], ['pdf-to-png', 'png', 'image/png']]) {
+  await run(`renders pages at the chosen DPI to ${type}`, slug, async (p, { root }) => {
+    await upload(p, pdfFile(await makePdf(3, 'Slide'), 'deck.pdf')); await waitRows(p, 1); await go(root, `Convert to ${type.toUpperCase()}`); await resultsReady(p); eq(await root.locator('.file-list .file-row').count() >= 4, true); const d = await dlRow(p, root, 0); eq(d.name, `deck-page-1.${type}`); let pr = await probe(p, d.buf, mime, [[5, 5], [40, 100]]); eq(pr.width, 625); eq(pr.height, 833); expectPx(pr.px[0], [255, 255, 255, 255], 'white page');
+    await root.getByLabel('Resolution').selectOption('72'); await root.getByLabel('Pages to convert').fill('2-3'); await go(root, `Convert to ${type.toUpperCase()}`); await resultsReady(p); const z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(2\)/ }).click()); const names = Object.keys(unzipSync(new Uint8Array(z.buf))).sort(); eq(names.join(','), `deck-page-2.${type},deck-page-3.${type}`);
+    const d2 = await dlRow(p, root, 0); pr = await probe(p, d2.buf, mime); eq(pr.width, 300); eq(pr.height, 400);
+    // text is actually drawn: a 150dpi render has dark pixels where the text sits
+    await root.getByLabel('Resolution').selectOption('150'); await root.getByLabel('Pages to convert').fill('1'); await go(root, `Convert to ${type.toUpperCase()}`); await resultsReady(p); const d3 = await dlRow(p, root, 0); const dark = await p.evaluate(async (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const bmp = await createImageBitmap(new Blob([u])); const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++; return n; }, d3.buf.toString('base64')); ok(dark > 500, `rendered text pixels: ${dark}`);
+    await root.getByLabel('Pages to convert').fill('7'); await go(root, `Convert to ${type.toUpperCase()}`); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist'));
+  });
+}
+
+// ---- compress / word
+await run('optimise never returns a larger file; image mode shrinks scans', 'pdf-compressor', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(4), 'text.pdf')); await waitRows(p, 1); await go(root, 'Compress PDF'); await resultsReady(p); let d = await dlRow(p, root); ok((await pdfInfo(d.buf)).count === 4, 'pages kept');
+  const big = await imageOnlyPdf(await mk(p, { w: 1600, h: 2100, kind: 'noise', q: 0.97 }), 'jpg'); await upload(p, pdfFile(big, 'scan.pdf')); await p.waitForFunction(() => document.querySelectorAll('#tool-root .file-list .file-row').length >= 1 && document.querySelector('#tool-root').innerText.includes('scan.pdf'));
+  await root.getByLabel('Method').selectOption('images'); await root.getByLabel('Compression level').selectOption('strong'); await go(root, 'Compress PDF'); await resultsReady(p); d = await dlRow(p, root); eq(d.name, 'scan-compressed.pdf'); ok(d.buf.length < big.length * 0.8, `shrunk ${big.length} → ${d.buf.length}`); const info = await pdfInfo(d.buf); eq(info.count, 1); eq(info.pages[0].w, 300); eq(info.pages[0].h, 400); has(await text(p), 'smaller');
+  await upload(p, pdfFile(await makePdf(2, 'Tiny'), 'tiny.pdf')); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('tiny.pdf')); await go(root, 'Compress PDF'); await resultsReady(p); const t = await text(p); ok(t.includes('Could not make this file smaller') || t.includes('smaller'), 'honest result: ' + t.slice(-300));
+});
+await run('text becomes a real docx; scans are refused', 'pdf-to-word', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(2, 'Section'), 'rep.pdf')); await waitRows(p, 1); await go(root, 'Convert to Word (.docx)'); await resultsReady(p); const d = await dlRow(p, root); eq(d.name, 'rep.docx'); eq(d.buf.slice(0, 2).toString(), 'PK'); const files = unzipSync(new Uint8Array(d.buf)); ok(files['word/document.xml'], 'has document.xml'); const xml = strFromU8(files['word/document.xml']); has(xml, 'Section 1 body'); has(xml, 'Section 2 body'); has(xml, 'w:pageBreakBefore');
+  await upload(p, pdfFile(await imageOnlyPdf(await mk(p, { w: 40, h: 40, type: 'image/png', kind: 'flat' })), 'scan.pdf')); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('scan.pdf')); await root.getByRole('button', { name: 'Remove rep.pdf' }).click().catch(() => {}); await go(root, 'Convert to Word (.docx)'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('No text was found'));
+});
+await run('docx text, headings and lists reach the PDF', 'word-to-pdf', async (p, { root }) => {
+  const doc = new Document({ sections: [{ children: [new Paragraph({ text: 'Quarterly Plan', heading: HeadingLevel.HEADING_1 }), new Paragraph({ children: [new TextRun('Normal text with '), new TextRun({ text: 'bold words', bold: true }), new TextRun(' inside.')] }), new Paragraph({ text: 'First point', bullet: { level: 0 } }), new Paragraph({ text: 'Second point', bullet: { level: 0 } })] }] });
+  const buf = Buffer.from(await Packer.toBuffer(doc)); await p.locator('#tool-root input[type=file]').setInputFiles({ name: 'plan.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: buf }); await resultsReady(p); const d = await dlRow(p, root); eq(d.name, 'plan.pdf'); const t = (await pdfText(d.buf)).replace(/\s+/g, ' '); has(t, 'Quarterly Plan'); has(t, 'Normal text with bold words inside.'); has(t, 'First point'); has(t, 'Second point'); has(t, '•');
+  await p.locator('#tool-root input[type=file]').setInputFiles({ name: 'old.docx', mimeType: 'application/msword', buffer: Buffer.from('not a zip file at all') }); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('is not a .docx file'));
+  await p.locator('#tool-root input[type=file]').setInputFiles({ name: 'bad.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK\u0003\u0004 garbage garbage') }); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('could not be read as a Word document'));
+});
+
+// ---- sign
+await run('signature is stamped on the chosen pages at the dragged spot', 'sign-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(3), 'contract.pdf')); await p.waitForSelector('.sign-stage canvas', { state: 'visible', timeout: 20000 }); has(await text(p), 'Page 1 of 3');
+  await root.getByRole('button', { name: 'Use this signature' }).first().click(); has(await text(p), 'Draw your signature in the box first');
+  const pad = await p.locator('.sign-pad').boundingBox(); await p.mouse.move(pad.x + 40, pad.y + pad.height * 0.7); await p.mouse.down(); await p.mouse.move(pad.x + 120, pad.y + 30, { steps: 8 }); await p.mouse.move(pad.x + 200, pad.y + pad.height * 0.7, { steps: 8 }); await p.mouse.move(pad.x + 300, pad.y + 40, { steps: 8 }); await p.mouse.up();
+  await root.getByRole('button', { name: 'Use this signature' }).first().click(); await p.waitForSelector('.sign-overlay', { state: 'visible' }); has(await text(p), 'Signature ready');
+  const ob = await p.locator('.sign-overlay').boundingBox(), sb = await p.locator('.sign-stage').boundingBox(); await p.mouse.move(ob.x + ob.width / 2, ob.y + ob.height / 2); await p.mouse.down(); await p.mouse.move(sb.x + sb.width * 0.2 + ob.width / 2, sb.y + sb.height * 0.2 + ob.height / 2, { steps: 6 }); await p.mouse.up();
+  await root.getByLabel('Apply signature to').selectOption('last'); const d = await saveDownload(p, () => root.getByRole('button', { name: 'Sign and download PDF' }).click()); eq(d.name, 'contract-signed.pdf'); eq((await pdfInfo(d.buf)).count, 3);
+  eq((await pageImages(d.buf, 1)).length, 0, 'page 1 unsigned'); eq((await pageImages(d.buf, 3)).length, 1, 'page 3 signed'); const t = (await pageImages(d.buf, 3))[0].t; ok(t[4] > 300 * 0.1 && t[4] < 300 * 0.35, `x position near 20%: ${t[4]}`); ok(t[5] > 400 * 0.5, `y near upper area (PDF origin bottom): ${t[5]}`); ok(t[0] > 0, 'has width');
+  await root.getByLabel('Apply signature to').selectOption('all'); const d2 = await saveDownload(p, () => root.getByRole('button', { name: 'Sign and download PDF' }).click()); for (let i = 1; i <= 3; i++) eq((await pageImages(d2.buf, i)).length, 1, `page ${i}`);
+  // original text remains selectable
+  has(await pdfText(d2.buf), 'Page 2 body');
+}, { viewport: { width: 1280, height: 2400 } });
+await run('typed signature and missing-signature error', 'sign-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(1), 's.pdf')); await p.waitForSelector('.sign-stage canvas', { state: 'visible', timeout: 20000 }); await root.getByRole('button', { name: 'Sign and download PDF' }).click(); has(await text(p), 'Create your signature first');
+  await root.getByRole('button', { name: 'Type' }).click(); await root.getByLabel('Name to sign').fill('Jane Doe'); await root.locator('button', { hasText: 'Use this signature' }).nth(1).click(); await p.waitForSelector('.sign-overlay', { state: 'visible' });
+  const d = await saveDownload(p, () => root.getByRole('button', { name: 'Sign and download PDF' }).click()); eq((await pageImages(d.buf, 1)).length, 1);
+}, { viewport: { width: 1280, height: 2400 } });
+
+await finish('pdfs.json');

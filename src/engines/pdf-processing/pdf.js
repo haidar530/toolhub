@@ -1,0 +1,134 @@
+// Pure PDF operations built on pdf-lib. All functions take/return Uint8Array and work in Node and browsers.
+import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+
+export const PAGE_SIZES = { A4: [595.28, 841.89], Letter: [612, 792], Legal: [612, 1008], A5: [419.53, 595.28] };
+
+/** Parse "1-3, 5, 8-" into ordered unique 0-based indices. Keeps the user's order. Throws friendly errors. */
+export function parsePageRanges(input, total, { keepOrder = true } = {}) {
+  const s = String(input || '').trim().toLowerCase();
+  if (!s) throw new Error('Enter the pages you want, for example 1-3, 5, 8-10.');
+  const out = [], seen = new Set();
+  for (const raw of s.split(',')) {
+    const t = raw.trim().replace(/\s+/g, ''); if (!t) continue;
+    let a, b; const num = (x) => (x === 'last' || x === 'end' ? total : /^\d+$/.test(x) ? parseInt(x, 10) : NaN);
+    if (t.includes('-')) { const [l, r] = t.split('-'); a = l === '' ? 1 : num(l); b = r === '' ? total : num(r); } else { a = b = num(t); }
+    if (!Number.isFinite(a) || !Number.isFinite(b)) throw new Error(`“${raw.trim()}” is not a valid page or range.`);
+    if (a < 1 || b < 1 || a > total || b > total) throw new Error(`Page ${a > total || a < 1 ? a : b} does not exist: this PDF has ${total} page${total === 1 ? '' : 's'}.`);
+    if (a > b) throw new Error(`The range “${raw.trim()}” runs backwards. Write it as ${b}-${a}.`);
+    for (let p = a; p <= b; p++) if (!seen.has(p)) { seen.add(p); out.push(p - 1); }
+  }
+  if (!out.length) throw new Error('No pages selected.');
+  return keepOrder ? out : out.sort((x, y) => x - y);
+}
+
+/** Split a range string into groups (one output file per comma-separated part). */
+export function parseRangeGroups(input, total) {
+  const parts = String(input || '').split(',').map((x) => x.trim()).filter(Boolean); if (!parts.length) throw new Error('Enter the pages for each file, for example 1-3, 4-6.');
+  return parts.map((p) => ({ label: p, pages: parsePageRanges(p, total) }));
+}
+
+export async function loadPdf(bytes) {
+  try { return await PDFDocument.load(bytes, { updateMetadata: false }); }
+  catch (e) { if (/encrypt/i.test(e.message)) throw new Error('This PDF is password-protected. Remove the password first (open it in a PDF viewer and save an unprotected copy), then try again.'); throw new Error('This file could not be read as a PDF. It may be damaged or not a real PDF.'); }
+}
+export async function pageCount(bytes) { return (await loadPdf(bytes)).getPageCount(); }
+
+export async function mergePdfs(list) {
+  if (list.length < 2) throw new Error('Add at least two PDF files to merge.');
+  const out = await PDFDocument.create();
+  for (const b of list) { const src = await loadPdf(b); const pages = await out.copyPages(src, src.getPageIndices()); pages.forEach((p) => out.addPage(p)); }
+  return out.save();
+}
+export async function extractPages(bytes, indices) {
+  const src = await loadPdf(bytes), out = await PDFDocument.create(); const pages = await out.copyPages(src, indices); pages.forEach((p) => out.addPage(p)); return out.save();
+}
+export async function removePages(bytes, indices) {
+  const src = await loadPdf(bytes), total = src.getPageCount(), drop = new Set(indices), keep = []; for (let i = 0; i < total; i++) if (!drop.has(i)) keep.push(i);
+  if (!keep.length) throw new Error('You cannot remove every page. Keep at least one page.'); return extractPages(bytes, keep);
+}
+export async function splitPdf(bytes, groups) { const files = []; for (const g of groups) files.push({ label: g.label, pages: g.pages, bytes: await extractPages(bytes, g.pages) }); return files; }
+export const everyN = (total, n) => { n = Math.max(1, Math.floor(n)); const g = []; for (let i = 0; i < total; i += n) { const pages = []; for (let k = i; k < Math.min(total, i + n); k++) pages.push(k); g.push({ label: n === 1 ? `page-${i + 1}` : `pages-${i + 1}-${pages[pages.length - 1] + 1}`, pages }); } return g; };
+
+export async function rotatePdf(bytes, { pages = null, by = 90 } = {}) {
+  const doc = await loadPdf(bytes), n = doc.getPageCount(), idx = pages || doc.getPageIndices();
+  for (const i of idx) { const p = doc.getPage(i); p.setRotation(degrees((((p.getRotation().angle + by) % 360) + 360) % 360)); }
+  return doc.save();
+}
+
+/** Map a point in the *visual* page (origin bottom-left of the page as displayed) to unrotated page space. */
+export function visualToPage(vx, vy, W, H, rot) {
+  switch (((rot % 360) + 360) % 360) { case 90: return { x: W - vy, y: vx, angle: -90 }; case 180: return { x: W - vx, y: H - vy, angle: 180 }; case 270: return { x: vy, y: H - vx, angle: 90 }; default: return { x: vx, y: vy, angle: 0 }; }
+}
+export const visualSize = (W, H, rot) => (rot % 180 === 90 ? { vw: H, vh: W } : { vw: W, vh: H });
+
+export async function addPageNumbers(bytes, { position = 'bottom-center', format = '{n}', start = 1, size = 11, margin = 28, pages = null, color = [0.15, 0.15, 0.15], sequential = false } = {}) {
+  // sequential=false: label = physical page index + start - 1 (skipping the cover still shows 2 on page 2); true: count only the numbered pages.
+  const doc = await loadPdf(bytes), font = await doc.embedFont(StandardFonts.Helvetica), total = doc.getPageCount(), idx = pages || doc.getPageIndices(); let counter = start;
+  for (const i of idx) {
+    const page = doc.getPage(i), { width: W, height: H } = page.getSize(), rot = page.getRotation().angle, { vw, vh } = visualSize(W, H, rot);
+    const label = format.replace(/\{n\}/g, String(sequential ? counter : i + start)).replace(/\{total\}/g, String(total)); counter++;
+    const tw = font.widthOfTextAtSize(label, size), [v, hz] = position.split('-');
+    const vx = hz === 'left' ? margin : hz === 'right' ? vw - margin - tw : (vw - tw) / 2, vy = v === 'top' ? vh - margin - size * 0.75 : margin;
+    const m = visualToPage(vx, vy, W, H, rot);
+    page.drawText(label, { x: m.x, y: m.y, size, font, color: rgb(...color), rotate: degrees(m.angle) });
+  }
+  return doc.save();
+}
+
+/** Images (JPEG/PNG bytes) → PDF. fit: 'page' (scaled onto a page size) | 'image' (page = image size). */
+export async function imagesToPdf(images, { pageSize = 'A4', orientation = 'auto', margin = 24, fit = 'page' } = {}) {
+  if (!images.length) throw new Error('Add at least one image.');
+  const doc = await PDFDocument.create();
+  for (const im of images) {
+    const emb = im.type === 'png' ? await doc.embedPng(im.bytes) : await doc.embedJpg(im.bytes), iw = emb.width, ih = emb.height;
+    if (fit === 'image') { const p = doc.addPage([iw, ih]); p.drawImage(emb, { x: 0, y: 0, width: iw, height: ih }); continue; }
+    let [pw, ph] = PAGE_SIZES[pageSize] || PAGE_SIZES.A4; if (orientation === 'landscape' || (orientation === 'auto' && iw > ih)) [pw, ph] = [Math.max(pw, ph), Math.min(pw, ph)]; else [pw, ph] = [Math.min(pw, ph), Math.max(pw, ph)];
+    const p = doc.addPage([pw, ph]), s = Math.min((pw - 2 * margin) / iw, (ph - 2 * margin) / ih), w = iw * s, h = ih * s; p.drawImage(emb, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
+  }
+  return doc.save();
+}
+
+/** Plain text → PDF with word wrap and pagination. Characters outside WinAnsi are replaced with “?” and reported. */
+export async function textToPdf(text, { font: fontName = 'Helvetica', size = 12, pageSize = 'A4', margin = 56, lineHeight = 1.35, title = '' } = {}) {
+  const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts[fontName] || StandardFonts.Helvetica); const unsupported = new Set();
+  const clean = (s) => [...s.replace(/\t/g, '    ').replace(/\r/g, '')].map((ch) => { if (ch === '\n') return ch; try { font.encodeText(ch); return ch; } catch { unsupported.add(ch); return '?'; } }).join('');
+  const [pw, ph] = PAGE_SIZES[pageSize] || PAGE_SIZES.A4, maxW = pw - 2 * margin, lh = size * lineHeight; let page = doc.addPage([pw, ph]), y = ph - margin - size;
+  const newPage = () => { page = doc.addPage([pw, ph]); y = ph - margin - size; };
+  const draw = (line) => { if (y < margin) newPage(); if (line) page.drawText(line, { x: margin, y, size, font, color: rgb(0.1, 0.1, 0.1) }); y -= lh; };
+  for (const para of clean(text).split('\n')) {
+    if (!para.trim()) { draw(''); continue; }
+    let line = '';
+    for (const word of para.split(/(\s+)/)) {
+      if (!word) continue; const test = line + word;
+      if (font.widthOfTextAtSize(test, size) <= maxW) { line = test; continue; }
+      if (line.trim()) { draw(line.trimEnd()); line = ''; }
+      let rest = word.trimStart(); while (rest && font.widthOfTextAtSize(rest, size) > maxW) { let k = rest.length; while (k > 1 && font.widthOfTextAtSize(rest.slice(0, k), size) > maxW) k--; draw(rest.slice(0, k)); rest = rest.slice(k); } line = rest;
+    }
+    draw(line.trimEnd());
+  }
+  if (title) doc.setTitle(title); return { bytes: await doc.save(), unsupported: [...unsupported], pages: doc.getPageCount() };
+}
+
+/** Draw a PNG (signature) onto pages. x,y,w are fractions of the *visual* page, measured from its top-left. */
+export async function stampImage(bytes, png, { pages = [0], x = 0.6, y = 0.85, width = 0.25 } = {}) {
+  const doc = await loadPdf(bytes), img = await doc.embedPng(png), ar = img.height / img.width;
+  for (const i of pages) {
+    const page = doc.getPage(i), { width: W, height: H } = page.getSize(), rot = page.getRotation().angle, { vw, vh } = visualSize(W, H, rot);
+    const w = vw * width, h = w * ar, vx = vw * x, vyTop = vh * y, vy = vh - vyTop - h; // visual bottom-left of image
+    // draw using page transform for rotated pages
+    const m = visualToPage(vx, vy, W, H, rot);
+    page.drawImage(img, { x: m.x, y: m.y, width: w, height: h, rotate: degrees(m.angle) });
+  }
+  return doc.save();
+}
+
+export async function optimizePdf(bytes) {
+  const doc = await loadPdf(bytes); doc.setProducer('ToolHub'); doc.setCreator('ToolHub');
+  return doc.save({ useObjectStreams: true, addDefaultPage: false });
+}
+/** Build a PDF from page images (JPEG bytes) whose page size equals the original page size in points. */
+export async function pdfFromPageImages(pages) {
+  const doc = await PDFDocument.create();
+  for (const p of pages) { const img = await doc.embedJpg(p.jpeg), page = doc.addPage([p.width, p.height]); page.drawImage(img, { x: 0, y: 0, width: p.width, height: p.height }); }
+  return doc.save();
+}

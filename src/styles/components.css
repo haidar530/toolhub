@@ -197,3 +197,7 @@ table.data th,table.data td{border-bottom:1px solid var(--border);padding:.5rem 
 .crop-box.round{border-radius:50%}
 .crop-handle{position:absolute;width:18px;height:18px;background:#fff;border:2px solid var(--primary);border-radius:4px}
 .crop-handle.nw{left:-9px;top:-9px;cursor:nwse-resize}.crop-handle.ne{right:-9px;top:-9px;cursor:nesw-resize}.crop-handle.sw{left:-9px;bottom:-9px;cursor:nesw-resize}.crop-handle.se{right:-9px;bottom:-9px;cursor:nwse-resize}
+.sign-stage{position:relative;display:inline-block;line-height:0;border:1px solid var(--border);background:#fff;touch-action:none}
+.sign-stage canvas{display:block}
+.sign-overlay{position:absolute;cursor:move;outline:2px dashed var(--primary);outline-offset:2px;touch-action:none;user-select:none;max-width:none}
+.sign-pad{width:100%;max-width:480px;aspect-ratio:3/1;background:#fff;border:1px dashed var(--border);border-radius:10px;touch-action:none;cursor:crosshair;display:block}

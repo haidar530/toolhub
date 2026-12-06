@@ -1,6 +1,6 @@
 // Runs every e2e script in order. Requires: npm run build (with INCLUDE_UNTESTED=1 while tools are still being tested).
 import { spawnSync } from 'node:child_process';
-const files = ['smoke.js', 'functional.js', 'images.js'];
+const files = ['smoke.js', 'functional.js', 'images.js', 'pdfs.js'];
 let bad = 0;
 for (const f of files) { const r = spawnSync('node', [new URL('./' + f, import.meta.url).pathname], { stdio: 'inherit' }); if (r.status) bad++; }
 process.exit(bad ? 1 : 0);
