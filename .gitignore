@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+.wrangler/
+coverage/
+tests/e2e/output/
+.tmp/
+src/client/tool-map.generated.js

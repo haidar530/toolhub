@@ -1,0 +1,2 @@
+// Initial business priorities (NOT verified keyword-demand rankings). Used to choose featured tools on the homepage.
+export const prioritySlugs = ['image-background-remover','image-compressor','pdf-compressor','pdf-to-word','word-to-pdf','qr-code-generator','jpg-to-pdf','merge-pdf','image-resizer','pdf-to-jpg','text-to-speech','image-to-text','password-generator','word-counter','heic-to-jpg','fancy-text-generator','scientific-calculator','age-calculator','online-timer','typing-speed-test'];

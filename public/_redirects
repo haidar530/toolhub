@@ -1,0 +1,3 @@
+# Cloudflare Pages redirects. Format: /from /to [status]
+# Pages already redirects /path -> /path/ for directory indexes. Add old->new URLs here when slugs change.
+/index.html / 301

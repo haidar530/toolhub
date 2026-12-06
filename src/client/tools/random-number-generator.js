@@ -1,0 +1,7 @@
+import { h, button, copyButton, field, statusBox } from '../ui.js';
+import { randomNumbers } from '../../engines/utility/random.js';
+export default (root) => {
+  const min = h('input', { type: 'number', value: 1, step: 1 }), max = h('input', { type: 'number', value: 100, step: 1 }), count = h('input', { type: 'number', value: 1, min: 1, max: 10000, step: 1 }); const uniq = h('input', { type: 'checkbox' }), sort = h('input', { type: 'checkbox' }); const out = h('div', { class: 'result-box big-result', 'aria-live': 'polite' }); const msg = statusBox();
+  function gen() { msg.clear(); try { const a = randomNumbers({ min: Number(min.value), max: Number(max.value), count: Number(count.value), unique: uniq.checked, sort: sort.checked }); out.textContent = a.join(a.length > 1 ? ', ' : ''); } catch (e) { out.textContent = ''; msg.set('err', e.message); } }
+  root.append(h('div', { class: 'row' }, field('Minimum', min), field('Maximum', max), field('How many', count)), h('div', { class: 'row' }, h('label', { class: 'check' }, uniq, 'No repeats'), h('label', { class: 'check' }, sort, 'Sort ascending')), h('div', { class: 'actions' }, button('Generate', gen, 'btn-primary'), copyButton(() => out.textContent)), msg, out, h('p', { class: 'hint' }, 'Numbers are drawn from your browser’s cryptographic random generator without modulo bias. Both ends of the range are included. Do not use this tool for regulated lotteries or gambling.')); gen();
+};
