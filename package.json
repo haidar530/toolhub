@@ -9,6 +9,7 @@
     "test": "vitest run",
     "lint": "node scripts/lint.js",
     "validate": "node scripts/validate-registry.js",
+    "check-links": "node scripts/check-links.js",
     "test:e2e": "node tests/e2e/run.js"
   },
   "repository": {
