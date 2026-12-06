@@ -108,8 +108,8 @@ export const toolStatus = {
   'photo-collage-maker': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
   'favicon-generator': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
   'meme-generator': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
-  'heic-to-jpg': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
-  'heic-to-png': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'heic-to-jpg': { impl: 'Blocked', test: 'Passed', deps: ['libheif-js (LGPL-3.0)'], limits: 'Temporarily disabled until the LGPL licence decision is made. Code and tests are kept; set impl back to Implemented to re-enable.' },
+  'heic-to-png': { impl: 'Blocked', test: 'Passed', deps: ['libheif-js (LGPL-3.0)'], limits: 'Temporarily disabled until the LGPL licence decision is made. Code and tests are kept; set impl back to Implemented to re-enable.' },
   'image-to-text': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
   'image-background-remover': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
 };

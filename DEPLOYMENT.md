@@ -14,7 +14,7 @@ npm run build          # outputs ./dist (only tools with impl=Implemented and te
 1. Create a GitHub repository (private first) and push (owner decision).
 2. Cloudflare dashboard → Workers & Pages → Create → Pages → connect the repository.
 3. Set the build command and output directory above.
-4. After the first deploy, set `site.domain` in `src/config/site.config.js` to the real origin (default placeholder `https://toolhub.pages.dev` is a guess and may not be the real address), rebuild so canonical URLs, sitemap and Open Graph are correct.
+4. After the first deploy, set `site.domain` in `src/config/site.config.js` to the real origin (currently `https://toolhub-5a1.pages.dev`), rebuild so canonical URLs, sitemap and Open Graph are correct.
 
 ## Limits checked against Cloudflare Pages Free
 | Limit | Value | This site |

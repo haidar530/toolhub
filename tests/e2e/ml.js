@@ -7,7 +7,8 @@ await init(); fs.mkdirSync(out, { recursive: true });
 const dl = (p, root, i = 0) => saveDownload(p, () => root.locator('.file-row button', { hasText: 'Download' }).nth(i).click());
 const heic = fs.readFileSync(path.join(fixtures, 'test.heic'));
 
-for (const [slug, ext, mime] of [['heic-to-jpg', 'jpg', 'image/jpeg'], ['heic-to-png', 'png', 'image/png']]) {
+// HEIC tools are temporarily disabled (impl: Blocked, LGPL decision pending). Run with HEIC=1 after re-enabling them.
+for (const [slug, ext, mime] of (process.env.HEIC === '1' ? [['heic-to-jpg', 'jpg', 'image/jpeg'], ['heic-to-png', 'png', 'image/png']] : [])) {
   await run(`real HEIC file decodes to ${ext.toUpperCase()} with the right pixels`, slug, async (p, { root }) => {
     await p.locator('#tool-root input[type=file]').setInputFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: heic }); await settle(p);
     const d = await dl(p, root); eq(d.name, `IMG_0001.${ext}`);

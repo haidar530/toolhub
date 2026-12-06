@@ -13,7 +13,7 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - **Image Upscaler**: the browser's high-quality interpolation (step-wise doubling) with optional sharpening, **not AI**; it cannot invent detail.
 - **Image Background Remover**: small U²-Net-P model at 320×320 input; hair, glass and cluttered scenes are imperfect.
 - **Image to Text (OCR)**: English only; handwriting and low-quality photos are unreliable; layout is not preserved.
-- **HEIC tools**: some HDR / multi-image HEIC variants may not decode; first image only; metadata is dropped. LGPL licence decision pending (see LICENSES.md).
+- **HEIC to JPG / HEIC to PNG: temporarily disabled** (`impl: Blocked`) until the libheif LGPL-3.0 decision is made (see LICENSES.md). Source and tests are kept. When re-enabled: some HDR / multi-image HEIC variants may not decode; first image only; metadata is dropped.
 - **PDF Compressor**: "optimise" saves little on already-optimised files; "rasterise" turns text into images. Original is returned if the result is larger.
 - **PDF to Word / Word to PDF**: basic text, headings and lists only; complex layouts, tables, images and fonts are not reproduced.
 - **Sign PDF**: places an image of a signature; it is **not** a cryptographic or legally certified digital signature.

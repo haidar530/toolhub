@@ -4,7 +4,7 @@ Owner decisions and tasks before going public. Unchecked means not done.
 
 ## Decisions
 - [ ] Final brand name and domain (trademark and availability checks).
-- [ ] HEIC tools: accept the libheif LGPL terms or disable them (LICENSES.md).
+- [ ] HEIC tools (currently disabled): accept the libheif LGPL terms and re-enable, or leave disabled (LICENSES.md).
 - [ ] Approve creating a GitHub repo and deploying to Cloudflare Pages.
 - [ ] Real contact email / form provider for the Contact page.
 

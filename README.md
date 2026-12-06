@@ -2,7 +2,7 @@
 
 110 free online tools for images, PDFs, calculators, text, SEO, design, business, utilities and developers. Static pages, all processing in the visitor's browser, no sign-up, no backend, no paid services. Built for Cloudflare Pages Free.
 
-Status: all 110 tools implemented and tested in Chromium. **Not deployed.** See `PROGRESS.md`, `TEST-REPORT.md`, `KNOWN-LIMITATIONS.md` and `LAUNCH-CHECKLIST.md`.
+Status: 110 tools implemented and tested in Chromium; 108 are published and the two HEIC tools are temporarily disabled (licence decision pending). **Not deployed.** See `PROGRESS.md`, `TEST-REPORT.md`, `KNOWN-LIMITATIONS.md` and `LAUNCH-CHECKLIST.md`.
 
 ## Quick start
 ```bash
