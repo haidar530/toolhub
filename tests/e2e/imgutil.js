@@ -12,7 +12,7 @@ export async function mk(page, { w = 400, h = 300, type = 'image/jpeg', kind = '
   return Buffer.from(b64, 'base64');
 }
 export const ext = (type) => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[type]);
-export async function put(page, buf, name, mimeType) { await page.locator('#tool-root input[type=file]').setInputFiles({ name, mimeType, buffer: buf }); }
+export async function put(page, buf, name, mimeType) { await page.locator('#tool-root input[type=file]').first().setInputFiles({ name, mimeType, buffer: buf }); }
 export async function settle(page, n = 1) {
   await page.waitForFunction((n) => { const rows = [...document.querySelectorAll('#tool-root .file-row')]; return rows.length >= n && rows.every((r) => !r.innerText.includes('processing…')); }, n, { timeout: 30000 });
   await page.waitForTimeout(450); // debounce window
@@ -28,3 +28,13 @@ export async function probe(page, buf, mime, points = []) {
 }
 export const near = (a, b, tol = 12) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 export const expectPx = (px, want, msg) => ok(near(px, want), `${msg}: pixel ${JSON.stringify(px)} vs ${JSON.stringify(want)}`);
+
+// Count pixels in a rect that differ from `rgb` by more than tol (decoded in the browser).
+export async function countDiff(page, buf, mime, rect, rgb, tol = 24) {
+  return page.evaluate(async ({ b64, mime, rect, rgb, tol }) => {
+    const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const bmp = await createImageBitmap(new Blob([u], { type: mime })); const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    const x0 = Math.max(0, rect[0]), y0 = Math.max(0, rect[1]), w = Math.min(rect[2], bmp.width - x0), hh = Math.min(rect[3], bmp.height - y0), d = g.getImageData(x0, y0, w, hh).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - rgb[0]) > tol || Math.abs(d[i + 1] - rgb[1]) > tol || Math.abs(d[i + 2] - rgb[2]) > tol) n++; return n;
+  }, { b64: buf.toString('base64'), mime, rect, rgb, tol });
+}

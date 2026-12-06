@@ -72,3 +72,21 @@ describe('pixels', () => {
   it('unsharp increases edge contrast', () => { const d = img(10, 1, (x) => (x < 5 ? [100, 100, 100] : [150, 150, 150])); unsharp(d, 10, 1, 2, 1); expect(d[4 * 4]).toBeLessThan(100); expect(d[5 * 4]).toBeGreaterThan(150); });
   it('parses hex and guesses a background', () => { expect(hexToRgb('#ff8000')).toEqual({ r: 255, g: 128, b: 0 }); expect(() => hexToRgb('#12')).toThrow(); const d = img(20, 20, (x, y) => (x > 5 && x < 15 && y > 5 && y < 15 ? [0, 0, 0] : [250, 250, 250])); expect(guessBackground(d, 20, 20)).toEqual({ r: 250, g: 250, b: 250 }); });
 });
+
+import { anchorPosition, tileCenters, collageCells, COLLAGE_LAYOUTS, coverRect, wrapLines, fitFontSize, FAVICON_SIZES, faviconSnippet, webManifest } from '../../src/engines/design/layout.js';
+describe('design layout', () => {
+  it('anchors boxes', () => { expect(anchorPosition('top-left', 1000, 500, 100, 50, 10)).toEqual({ x: 10, y: 10 }); expect(anchorPosition('bottom-right', 1000, 500, 100, 50, 10)).toEqual({ x: 890, y: 440 }); expect(anchorPosition('center', 1000, 500, 100, 50)).toEqual({ x: 450, y: 225 }); expect(anchorPosition('top-center', 1000, 500, 100, 50, 0)).toEqual({ x: 450, y: 0 }); });
+  it('tiles cover the canvas', () => { const t = tileCenters(1000, 800, 250, 200); expect(t.length).toBeGreaterThan(12); expect(Math.min(...t.map((p) => p.x))).toBeLessThanOrEqual(0); expect(Math.max(...t.map((p) => p.x))).toBeGreaterThanOrEqual(1000 - 250); });
+  it('collage cells: right count, inside bounds, no overlap, gap respected', () => {
+    for (const id of Object.keys(COLLAGE_LAYOUTS)) {
+      const cells = collageCells(id, 1000, 800, { gap: 10, margin: 20 }); expect(cells).toHaveLength(COLLAGE_LAYOUTS[id].n);
+      for (const c of cells) { expect(c.x).toBeGreaterThanOrEqual(20); expect(c.y).toBeGreaterThanOrEqual(20); expect(c.x + c.width).toBeLessThanOrEqual(981); expect(c.y + c.height).toBeLessThanOrEqual(781); expect(c.width).toBeGreaterThan(0); }
+      for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) { const a = cells[i], b = cells[j]; const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height; expect(overlap).toBe(false); }
+    }
+    const g = collageCells('2h', 1000, 500, { gap: 20 }); expect(g[1].x - (g[0].x + g[0].width)).toBe(20); expect(g[0].width).toBe(490);
+  });
+  it('cover rect fills the cell without distortion', () => { const r = coverRect(2000, 1000, 500, 500); expect(r.sw / r.sh).toBeCloseTo(1); expect(r.sh).toBe(1000); expect(r.sx).toBe(500); const l = coverRect(2000, 1000, 500, 500, 0, 0); expect(l.sx).toBe(0); });
+  it('wraps text to a width', () => { const m = (s) => s.length * 10; expect(wrapLines('hello big world', 100, m)).toEqual(['hello big', 'world']); expect(wrapLines('a\n\nb', 100, m)).toEqual(['a', '', 'b']); expect(wrapLines('abcdefghijklmnop', 50, m).every((l) => l.length <= 5)).toBe(true); expect(wrapLines('abcdefghijklmnop', 50, m).join('')).toBe('abcdefghijklmnop'); });
+  it('fits font sizes', () => { expect(fitFontSize(100, 10, (s) => ({ ok: s <= 60 }))).toBeLessThanOrEqual(60); expect(fitFontSize(100, 10, () => ({ ok: false }))).toBe(10); expect(fitFontSize(40, 10, () => ({ ok: true }))).toBe(40); });
+  it('favicon bundle metadata', () => { expect(FAVICON_SIZES.map((f) => f.size)).toEqual([16, 32, 48, 180, 192, 512]); expect(faviconSnippet()).toContain('apple-touch-icon'); const m = JSON.parse(webManifest({ name: 'Acme Corp Ltd International' })); expect(m.short_name.length).toBe(12); expect(m.icons).toHaveLength(2); });
+});

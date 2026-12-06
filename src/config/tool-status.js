@@ -104,4 +104,8 @@ export const toolStatus = {
   'extract-pdf-pages': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
   'add-pdf-page-numbers': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
   'sign-pdf': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'image-watermark-maker': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'photo-collage-maker': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'favicon-generator': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
+  'meme-generator': { impl: 'Implemented', test: 'Passed', deps: [], limits: '' },
 };

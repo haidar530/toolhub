@@ -201,3 +201,4 @@ table.data th,table.data td{border-bottom:1px solid var(--border);padding:.5rem 
 .sign-stage canvas{display:block}
 .sign-overlay{position:absolute;cursor:move;outline:2px dashed var(--primary);outline-offset:2px;touch-action:none;user-select:none;max-width:none}
 .sign-pad{width:100%;max-width:480px;aspect-ratio:3/1;background:#fff;border:1px dashed var(--border);border-radius:10px;touch-action:none;cursor:crosshair;display:block}
+.meme-canvas,.collage-canvas{max-width:100%;height:auto;border:1px solid var(--border);border-radius:8px;display:block}
