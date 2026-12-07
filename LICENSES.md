@@ -26,7 +26,7 @@ Versions are the ones in `package-lock.json`. Verified from each package's `pack
 libheif is licensed under the LGPL-3.0. It is loaded only on the two HEIC tool pages, as a separate lazily loaded chunk, and is not modified. LGPL obligations (license notice, and allowing users to replace the library) are generally easier to satisfy for a separately loadable chunk, but the build bundles and minifies it with esbuild. Before launch the owner should either (a) accept this after legal review, (b) add the LGPL text and a source/relinking notice to the site, or (c) keep them disabled. They are currently option (c): `impl: Blocked` in `src/config/tool-status.js`, so they are not built or published and libheif-js is not shipped. To re-enable, set `impl: Implemented` and run `HEIC=1 node tests/e2e/ml.js`. The HEIC format itself involves HEVC patents; the library is widely used for this purpose but the owner should be aware of that.
 
 ## Development only (not shipped)
-esbuild 0.28.2 (MIT), vitest 5.1.2 (MIT), jsdom 31.0.1 (MIT), Playwright (Apache-2.0, pre-installed, used by tests and `scripts/make-brand-assets.mjs`).
+axe-core (MPL-2.0, accessibility tests only, never shipped), esbuild 0.28.2 (MIT), vitest 5.1.2 (MIT), jsdom 31.0.1 (MIT), Playwright (Apache-2.0, pre-installed, used by tests and `scripts/make-brand-assets.mjs`).
 
 ## Deliberately avoided
 - RMBG-1.4 / RMBG-2.0 models (non-commercial or restricted licences).

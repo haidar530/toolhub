@@ -1,0 +1,86 @@
+{
+ "image-background-remover": {
+  "before": {
+   "file": "/images/demos/image-background-remover-before.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 3166
+  },
+  "after": {
+   "file": "/images/demos/image-background-remover-after.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 5454
+  },
+  "beforeAlt": "Original sample drawing of a potted plant on a plain grey-blue background",
+  "afterAlt": "The same drawing after the background was removed: the plant is kept and the background is transparent, shown on a checkerboard",
+  "note": "Sample drawing made for this site, processed by the Image Background Remover.",
+  "bytes": {
+   "before": 19473,
+   "after": 22068
+  }
+ },
+ "image-blur-tool": {
+  "before": {
+   "file": "/images/demos/image-blur-tool-before.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 6662
+  },
+  "after": {
+   "file": "/images/demos/image-blur-tool-after.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 5784
+  },
+  "beforeAlt": "Sample member card drawing with a readable ID number",
+  "afterAlt": "The same card after the ID number area was blurred; the rest of the card is unchanged",
+  "note": "Fictional card drawn for this site; region blur applied with the Image Blur Tool.",
+  "bytes": {
+   "before": 26418,
+   "after": 37763
+  }
+ },
+ "image-background-color-changer": {
+  "before": {
+   "file": "/images/demos/image-background-color-changer-before.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 3166
+  },
+  "after": {
+   "file": "/images/demos/image-background-color-changer-after.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 3356
+  },
+  "beforeAlt": "Sample plant drawing on a pale grey-blue background",
+  "afterAlt": "The same drawing with the background replaced by solid blue",
+  "note": "Sample drawing made for this site; background replaced with the Image Background Color Changer (tolerance and edge softness at defaults).",
+  "bytes": {
+   "before": 19473,
+   "after": 19151
+  }
+ },
+ "image-compressor": {
+  "before": {
+   "file": "/images/demos/image-compressor-before.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 32050
+  },
+  "after": {
+   "file": "/images/demos/image-compressor-after.webp",
+   "width": 480,
+   "height": 360,
+   "webpBytes": 30950
+  },
+  "beforeAlt": "Sample abstract drawing with fine grain, saved as a high-quality JPG",
+  "afterAlt": "The same drawing after compression with default settings; it looks nearly identical but the file is smaller",
+  "note": "Sample drawing made for this site, compressed with the default Image Compressor settings. The pictures shown are small WebP previews; the byte sizes are those of the real full-size files.",
+  "bytes": {
+   "before": 190097,
+   "after": 53809
+  }
+ }
+}

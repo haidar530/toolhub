@@ -5,7 +5,7 @@ export default (root) => {
   if (!synth || typeof SpeechSynthesisUtterance === 'undefined') { root.append(h('div', { class: 'status err', role: 'alert' }, h('span', {}, h('strong', {}, 'Not supported: '), 'Your browser does not provide the Web Speech synthesis feature. Try a current version of Chrome, Edge, Safari or Firefox.'))); return; }
   const ta = h('textarea', { style: { minHeight: '180px' }, 'aria-label': 'Text to read aloud', placeholder: 'Type or paste text to hear it read aloud…', value: 'Hello! Type or paste any text here and press Play to hear it read aloud.' });
   const lang = selectEl([['', 'All languages']]); const voice = selectEl([['', 'Default voice']]);
-  const rate = h('input', { type: 'range', min: 0.5, max: 2, step: 0.1, value: 1 }), pitch = h('input', { type: 'range', min: 0, max: 2, step: 0.1, value: 1 }), vol = h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: 1 });
+  const rate = h('input', { type: 'range', min: 0.5, max: 2, step: 0.1, value: 1, 'aria-label': 'Speed' }), pitch = h('input', { type: 'range', min: 0, max: 2, step: 0.1, value: 1, 'aria-label': 'Pitch' }), vol = h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: 1, 'aria-label': 'Volume' });
   const rv = h('span', {}, '1.0×'), pv = h('span', {}, '1.0');
   let voices = [];
   function loadVoices() {

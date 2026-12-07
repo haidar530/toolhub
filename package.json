@@ -9,6 +9,12 @@
     "test": "vitest run",
     "lint": "node scripts/lint.js",
     "validate": "node scripts/validate-registry.js",
+    "seo-audit": "node scripts/seo-audit.js",
+    "perf-check": "node scripts/perf-check.mjs",
+    "blog:new": "node scripts/blog-new.mjs",
+    "blog:image": "node scripts/blog-image.mjs",
+    "blog:check": "node scripts/blog-check.js",
+    "blog:preview": "INCLUDE_DRAFTS=1 node scripts/build.js && node scripts/preview.js",
     "check-links": "node scripts/check-links.js",
     "test:e2e": "node tests/e2e/run.js"
   },
@@ -22,6 +28,7 @@
   },
   "homepage": "https://github.com/haidar530/toolhub#readme",
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "lucide-static": "^1.88.0",
@@ -44,6 +51,6 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   }
 }

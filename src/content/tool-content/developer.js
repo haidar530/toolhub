@@ -28,7 +28,7 @@ export default {
     features: ['Standard and URL-safe input', 'Padding repaired automatically', 'Strict UTF-8 check'],
     limits: ['Only text is shown; images or other binary files cannot be previewed.', 'Invalid UTF-8 sequences are reported as errors rather than replaced.'],
     faq: [['Why does decoding fail with a UTF-8 error?', 'The Base64 holds binary data, such as an image or compressed file, rather than text.']] }),
-  'regex-tester': c({ title: 'Regex Tester – Test Regular Expressions With Live Highlighting', meta: 'Test JavaScript regular expressions with live match highlighting, capture groups and flags. Runs in a worker with a time limit.', intro: 'Try regular expressions against sample text and see matches highlighted.',
+  'regex-tester': c({ title: 'Regex Tester – Test Regular Expressions Live', meta: 'Test JavaScript regular expressions with live match highlighting, capture groups and flags. Runs in a worker with a time limit.', intro: 'Try regular expressions against sample text and see matches highlighted.',
     what: ['Enter a pattern, choose flags and paste test text. Matches are highlighted and listed with their position and capture groups. The tester uses JavaScript’s own regular-expression engine, so results match what your JavaScript code will do.', 'Patterns run inside a separate worker that is stopped after 1.5 seconds, so a pattern with catastrophic backtracking cannot freeze the page.'],
     how: ['Type a pattern without slashes.', 'Set flags such as g or i.', 'Paste text and check the highlighted matches and groups.'],
     examples: ['(\\w+)@(\\w+)\\.com finds simple email-like strings.', '^\\d{3}-\\d{4}$ with the m flag matches phone-like lines.'],

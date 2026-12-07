@@ -18,6 +18,7 @@ npm run test:e2e   # browser tests (needs the pre-installed Playwright Chromium)
 - Each tool is `src/client/tools/<slug>.js`, loaded on demand; heavy libraries (pdf.js, OCR, ONNX, libheif) load only on the pages that need them.
 - Pure logic lives in `src/engines/` with unit tests.
 - Page text for every tool is in `src/content/tool-content/`.
+- Requires Node 22 (`.nvmrc`). Blog articles are Markdown files in `content/blog/` (see BLOG-GUIDE.md); checks: `npm run seo-audit`, `npm run perf-check`. See SEO-AUDIT.md for the latest audit.
 - `node scripts/build.js` produces plain HTML, hashed assets, `sitemap.xml`, `robots.txt`, `_headers` (CSP) and the search index.
 
 Brand and domain are in `src/config/site.config.js`. Ads are off in `ads.config.js`.

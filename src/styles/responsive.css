@@ -1,6 +1,7 @@
 @media (max-width:960px){
   .hero-grid{grid-template-columns:1fr}
-  .hero-art{display:none}
+  .hero-art{max-width:380px;margin:0 auto}
+  .hero{padding:2.25rem 0 1.75rem}
   .tool-content{grid-template-columns:1fr}
   .side-box{position:static}
   .footer-grid{grid-template-columns:1fr 1fr}
@@ -22,7 +23,7 @@
   .section{padding:2rem 0}
   .cols-2,.cols-3{grid-template-columns:1fr}
   .footer-grid{grid-template-columns:1fr}
-  .tool-surface{padding:.9rem}
+  .tool-surface{padding:.9rem;min-height:360px}
   .tool-head{flex-direction:column}
   .search-box{flex-wrap:wrap}
   .search-box .btn{width:100%}

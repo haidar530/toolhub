@@ -104,7 +104,7 @@ export async function sniff(file) {
 export function dropzone({ accept = '', multiple = false, title = 'Drop a file here or click to choose', hint = '', onFiles, maxBytes }) {
   const input = h('input', { type: 'file', accept, multiple, class: 'sr-only', tabIndex: -1, 'aria-hidden': 'true' });
   const msg = statusBox();
-  const zone = h('div', { class: 'dropzone', role: 'button', tabIndex: 0, 'aria-label': title }, h('strong', {}, title), h('p', {}, hint));
+  const zone = h('div', { class: 'dropzone', role: 'button', tabIndex: 0 }, h('strong', {}, title), h('p', {}, hint));
   const take = (list) => {
     let files = [...list];
     if (!files.length) return;

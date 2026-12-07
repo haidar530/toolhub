@@ -6,6 +6,9 @@ import { ads, adsActive } from '../config/ads.config.js';
 import { categories } from '../config/categories.js';
 import { publishedInCategory } from '../config/tools.registry.js';
 
+// The Blog link is shown only when at least one article is published (set by scripts/build.js).
+let blogLive = true;
+export const setBlogLive = (v) => { blogLive = !!v; };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const abs = (p) => (/^https?:/.test(p) ? p : site.domain.replace(/\/$/, '') + p);
 export const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
@@ -16,8 +19,8 @@ export function icon(name, cls = 'icon') {
     const f = path.resolve('node_modules/lucide-static/icons', name + '.svg');
     const fb = path.resolve('node_modules/lucide-static/icons/wrench.svg');
     let svg = fs.readFileSync(fs.existsSync(f) ? f : fb, 'utf8');
-    svg = svg.replace(/<!--[\s\S]*?-->/g, '').replace(/\s(class|width|height)="[^"]*"/g, '');
-    iconCache[name] = svg.replace('<svg', '<svg aria-hidden="true" focusable="false"');
+    svg = svg.replace(/<!--[\s\S]*?-->/g, '').replace(/<svg[^>]*>/, (tag) => tag.replace(/\s(class|width|height)="[^"]*"/g, '')); // only on the <svg> tag: <rect width/height> must stay
+    iconCache[name] = svg.replace(/\s+/g, ' ').replace(/> </g, '><').replace('<svg', '<svg aria-hidden="true" focusable="false"');
   }
   return iconCache[name].replace('<svg', `<svg class="${cls}"`);
 }
@@ -36,7 +39,8 @@ export function breadcrumbs(items) {
 export const faqHtml = (faqs) => faqs?.length ? `<div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><div><p>${esc(a)}</p></div></details>`).join('')}</div>` : '';
 
 export function toolCard(t) {
-  return `<a class="card tool-card" href="${esc(t.url)}"><span class="ico-badge">${icon(t.icon)}</span><h3>${esc(t.name)}</h3><p>${esc(t.description)}</p></a>`;
+  const cat = categories.find((c) => c.id === t.category);
+  return `<a class="card tool-card" href="${esc(t.url)}"><span class="tool-card-top"><span class="ico-badge">${icon(t.icon)}</span>${cat ? `<span class="tag">${esc(cat.name.replace(/ Tools$/, ''))}</span>` : ''}</span><h3>${esc(t.name)}</h3><p>${esc(t.description)}</p><span class="tool-card-cta">Open tool ${icon('arrow-right')}</span></a>`;
 }
 export function categoryCard(c) {
   const n = publishedInCategory(c.id).length;
@@ -53,7 +57,7 @@ export function header(current = '') {
 <nav class="nav" id="site-nav" aria-label="Main">
 <a href="/"${cur('/')}>Home</a><a href="/tools/"${cur('/tools/')}>All Tools</a>
 <div class="dropdown"><button class="nav-btn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="cat-menu">Categories <span class="chev">${icon('chevron-down')}</span></button><div class="dropdown-menu" id="cat-menu">${navCats()}</div></div>
-<a href="/blog/"${cur('/blog/')}>Blog</a></nav>
+${blogLive ? `<a href="/blog/"${cur('/blog/')}>Blog</a>` : ''}</nav>
 <div class="header-actions">
 <button class="icon-btn search-trigger" type="button" data-search-open aria-label="Search tools" aria-haspopup="dialog">${icon('search')}<span>Search tools</span><kbd>/</kbd></button>
 <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode"><span class="sun">${icon('sun')}</span><span class="moon">${icon('moon')}</span></button>
@@ -66,7 +70,7 @@ export function footer() {
   const socials = Object.entries(site.social).filter(([, v]) => v).map(([k, v]) => `<li><a href="${esc(v)}" rel="noopener me" target="_blank">${esc(k[0].toUpperCase() + k.slice(1))}</a></li>`).join('');
   return `<footer class="site-footer"><div class="container"><div class="footer-grid">
 <div><a class="brand" href="/"><img src="${esc(site.logo)}" alt="" width="34" height="34"><span>${esc(site.name)}</span></a><p class="muted" style="margin-top:.8rem">${esc(site.description)}</p></div>
-<div><h2>Quick links</h2><ul><li><a href="/">Home</a></li><li><a href="/tools/">All tools</a></li><li><a href="/blog/">Blog</a></li><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact us</a></li>${socials}</ul></div>
+<div><h2>Quick links</h2><ul><li><a href="/">Home</a></li><li><a href="/tools/">All tools</a></li>${blogLive ? '<li><a href="/blog/">Blog</a></li>' : ''}<li><a href="/about/">About us</a></li><li><a href="/contact/">Contact us</a></li>${socials}</ul></div>
 <div><h2>Tool categories</h2><ul>${categories.map((c) => `<li><a href="/${c.slug}/">${esc(c.name)}</a></li>`).join('')}</ul></div>
 <div><h2>Legal</h2><ul><li><a href="/privacy-policy/">Privacy Policy</a></li><li><a href="/terms-of-use/">Terms of Use</a></li><li><a href="/disclaimer/">Disclaimer</a></li></ul></div>
 </div><div class="footer-bottom">© ${site.copyrightStart} ${esc(site.name)}. All rights reserved. Tools are provided as-is for general information; see the <a href="/disclaimer/">disclaimer</a>.</div></div></footer>`;
