@@ -14,7 +14,7 @@ for (const theme of ['light', 'dark']) for (const w of WIDTHS) {
     for (let i = 0; i < n; i++) { const a = p.locator('#site-nav a').nth(i); await a.scrollIntoViewIfNeeded(); const hit = await a.evaluate((el) => { const b = el.getBoundingClientRect(), t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return el === t || el.contains(t); }); ok(hit, `link ${i} is clickable: ${await a.innerText()}`); }
     await p.keyboard.press('Escape'); eq(await p.locator('#site-nav.open').count(), 0, 'Escape closes'); eq(await p.evaluate(() => getComputedStyle(document.body).overflow), 'visible', 'scroll unlocked');
     await p.click('[data-menu-toggle]'); await p.click('[data-menu-toggle]'); eq(await p.locator('#site-nav.open').count(), 0, 'toggle closes');
-    await p.click('[data-menu-toggle]'); await p.locator('#site-nav a', { hasText: 'Blog' }).first().click(); await p.waitForURL('**/blog/**'); eq(await p.locator('#site-nav.open').count(), 0, 'closed after navigating');
+    await p.click('[data-menu-toggle]'); await p.locator('#site-nav a', { hasText: 'All Tools' }).first().click(); await p.waitForURL('**/tools/**'); eq(await p.locator('#site-nav.open').count(), 0, 'closed after navigating');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow after navigating');
   });
 }

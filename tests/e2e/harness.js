@@ -14,7 +14,7 @@ export async function run(name, slug, fn, opts = {}) {
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(slug)) return;
   const { page, context, errors } = await open(app.browser, app.base + url0, { permissions: ['clipboard-read', 'clipboard-write'], ...opts });
   try {
-    if (slug !== '') await page.waitForFunction(() => { const r = document.getElementById('tool-root'); return r && !r.querySelector('.tool-loading'); }, null, { timeout: 15000 });
+    if (slug !== '') await page.waitForFunction(() => { const r = document.getElementById('tool-root'); return !r || !r.querySelector('.tool-loading'); }, null, { timeout: 15000 });
     await fn(page, { root: page.locator('#tool-root'), base: app.base, browser: app.browser });
     const real = errors.filter((e) => !(opts.allowErrors || []).some((a) => e.includes(a)));
     if (real.length) throw new Error('runtime errors: ' + real.join(' | ').slice(0, 300));

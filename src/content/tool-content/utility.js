@@ -1,6 +1,6 @@
 import { c } from './_helpers.js';
 export default {
-  'qr-code-generator': c({ title: 'QR Code Generator – Free QR Codes for Links, Text, WiFi and More', meta: 'Create QR codes for links, text, email, phone, SMS and contact cards. Choose size, colors and error correction, then download PNG or SVG.', intro: 'Create a QR code for a link, text, email, phone number, SMS or contact card.',
+  'qr-code-generator': c({ title: 'QR Code Generator – Free QR Codes for Links and WiFi', meta: 'Create QR codes for links, text, email, phone, SMS and contact cards. Choose size, colors and error correction, then download PNG or SVG.', intro: 'Create a QR code for a link, text, email, phone number, SMS or contact card.',
     what: ['The generator encodes your content into a QR code that phone cameras can scan. Choose the type of content, adjust the size, colors and error-correction level, and download the result as a PNG for documents or an SVG for print.', 'Codes are generated entirely in your browser and the content is not sent anywhere.'],
     how: ['Pick a content type and enter the details.', 'Adjust size, colors and error correction.', 'Test the code with your phone, then download it.'],
     examples: ['A link on a flyer or business card.', 'A contact card (vCard) so people can save your details.'],
@@ -39,7 +39,7 @@ export default {
     limits: ['Use a different password for every site and keep them in a trusted password manager.', 'Entropy is estimated assuming every character is chosen independently; the guarantee of one character per type slightly reduces it.', 'Some sites do not allow all symbols.'],
     privacy: 'Passwords are created on your device and are never transmitted, stored or logged by this site.',
     faq: [['Is it safe to generate passwords in a browser?', 'The generator uses crypto.getRandomValues and runs locally. As with any web page, make sure your device and browser are secure.'], ['How long should my password be?', 'At least 12–16 characters for ordinary accounts, longer for important ones. Length matters more than complexity.']] }),
-  'unit-converter': c({ title: 'Unit Converter – Length, Weight, Temperature, Volume and More', meta: 'Convert length, mass, volume, area, speed, time, temperature, data storage, pressure and energy units with accurate factors.', intro: 'Convert between common units in ten categories.',
+  'unit-converter': c({ title: 'Unit Converter – Length, Weight, Temperature and More', meta: 'Convert length, mass, volume, area, speed, time, temperature, data storage, pressure and energy units with accurate factors.', intro: 'Convert between common units in ten categories.',
     what: ['Pick a category, enter a value and choose the units to convert between. A table below shows the same value in every unit of the category so you can compare at a glance.', 'Conversions use exact international definitions such as 1 inch = 25.4 mm, 1 lb = 0.45359237 kg and US customary volumes.'],
     how: ['Choose a category.', 'Enter the value and choose From and To units.', 'Read the result or the full table.'],
     examples: ['5 miles to kilometers.', '350 °F to °C for an oven.', '1 GiB in MiB.'],

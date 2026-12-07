@@ -7,7 +7,7 @@
 npm ci
 npm run build          # outputs ./dist (only tools with impl=Implemented and test=Passed are published)
 ```
-- Build command: `npm run build` · Output directory: `dist` · Node 20+ (developed on a current LTS).
+- Build command: `npm run build` · Output directory: `dist` · Node 22 (set the environment variable `NODE_VERSION` to `22` if the build image defaults to an older version; `.nvmrc` pins 22).
 - No environment variables are required. `INCLUDE_UNTESTED=1` and `INCLUDE_DRAFTS=1` are for local testing only; never set them in production.
 
 ## Cloudflare Pages

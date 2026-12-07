@@ -10,7 +10,7 @@ import { categories, categoryById } from '../src/config/categories.js';
 import { tools, publishedTools, isPublished } from '../src/config/tools.registry.js';
 import { articles as allArticles } from '../src/content/articles.js';
 import { legalPages } from '../src/content/legal.js';
-import { themeBootScript, abs, esc } from '../src/templates/html.js';
+import { themeBootScript, abs, esc, setBlogLive } from '../src/templates/html.js';
 import * as P from '../src/templates/pages.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -62,7 +62,8 @@ if (fs.existsSync(pdfWorker)) { fs.mkdirSync(path.join(dist, 'assets/vendor'), {
 }
 
 // 3. pages
-const arts = allArticles.filter((a) => includeDrafts || !a.draft).map((a) => ({ ...a, categoryId: a.categoryId || 'utility' }));
+const arts = allArticles.filter((a) => includeDrafts || !a.hidden).map((a) => ({ ...a, categoryId: a.categoryId || 'utility' }));
+setBlogLive(arts.some((a) => !a.hidden));
 const ctx = { assets, articles: arts };
 const pages = [];
 const emit = (url, html, { sitemap = true, lastmod } = {}) => { write(url === '/' ? 'index.html' : url.replace(/^\//, '') + 'index.html', html); if (sitemap) pages.push({ url, lastmod }); };
@@ -70,8 +71,8 @@ emit('/', P.homePage(ctx));
 emit('/tools/', P.allToolsPage(ctx));
 for (const c of categories) emit(`/${c.slug}/`, P.categoryPage(c, ctx));
 for (const t of pub) emit(t.url, P.toolPage(t, ctx));
-emit('/blog/', P.blogIndex({ ...ctx, includeDrafts }));
-for (const a of arts) emit(`/blog/${a.slug}/`, P.articlePage(a, ctx), { sitemap: !a.draft, lastmod: a.updated || a.published });
+emit('/blog/', P.blogIndex({ ...ctx, includeDrafts }), { sitemap: arts.some((a) => !a.hidden) && !includeDrafts });
+for (const a of arts) emit(`/blog/${a.slug}/`, P.articlePage(a, ctx), { sitemap: !a.hidden && !a.noindex, lastmod: a.updated || a.published });
 for (const k of Object.keys(legalPages)) emit(`/${k}/`, P.legalPage(k, ctx));
 write('404.html', P.notFoundPage(ctx));
 
