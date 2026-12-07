@@ -66,12 +66,22 @@ Reading time is calculated automatically from the word count. Do not add statist
 
 The featured image appears on the blog index, at the top of the article and in link previews (Open Graph, X/Twitter).
 
-1. Pick a picture you own or have the right to use. Do not hotlink or copy images from other sites.
-2. Run `npm run blog:image -- path/to/picture.jpg your-article-slug`.
-   It crops to 1200 x 630 pixels and saves `public/images/blog/your-article-slug.webp`.
-3. Add `imageAlt: "Short description of what the picture shows"` to the front matter.
+**If you already have your own WebP picture** (recommended: 1200 x 630 pixels, under about 100 KB):
 
-The file name must match the article slug exactly; the site finds it automatically. If you delete the file, the article simply shows the default icon card. Keep images under about 100 KB.
+1. Name it exactly like the article file, with `.webp`: for `content/blog/how-to-make-a-qr-code.md` the picture is `public/images/blog/how-to-make-a-qr-code.webp`.
+2. Add `imageAlt: "Short description of what the picture shows"` to the front matter (required).
+3. Optional: `imageCaption: "Text shown under the picture"`.
+
+Any WebP size works. The real width and height are read from the file, so the page does not jump while loading. Pictures that are not 1200 x 630 are cropped to fit on the blog index cards and shown uncropped at the top of the article. For the best link preview on social networks, use 1200 x 630.
+
+**If you have a JPG, PNG or GIF**, convert it: `npm run blog:image -- path/to/picture.jpg your-article-slug`. This crops to 1200 x 630 and saves the WebP in the right place.
+
+Rules checked automatically (the build stops with a clear message if one fails):
+- The file must be a real WebP. Renaming a JPG to `.webp` does not work and is reported.
+- `imageAlt` must be present.
+- The file must be inside `public/images/blog/`. Pictures from other websites cannot be used.
+
+Use only pictures you own or have the right to use. If there is no picture, the article shows a coloured icon card instead. Pictures inside the article text use the same rules: `![Alt text](/images/blog/name.webp "Caption")`.
 
 ## Draft, published and scheduled
 

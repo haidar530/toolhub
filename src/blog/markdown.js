@@ -9,14 +9,14 @@ export function inline(text, ctx = {}) {
   let s = esc(text);
   const stash = []; const keep = (h) => `\u0000${stash.push(h) - 1}\u0000`;
   s = s.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${c}</code>`));
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, alt, src, cap) => { (ctx.images ||= []).push(src); return keep(`<img src="${esc(safeUrl(src))}" alt="${alt}" loading="lazy" decoding="async">${cap ? `<!--cap:${cap}-->` : ''}`); });
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, alt, src, cap) => { (ctx.images ||= []).push(src); return keep(`<img src="${esc(safeUrl(src))}" alt="${alt}"${(() => { const z = ctx.sizeOf && ctx.sizeOf(src); return z ? ` width="${z.width}" height="${z.height}"` : ''; })()} loading="lazy" decoding="async">${cap ? `<!--cap:${cap}-->` : ''}`); });
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => { const ext = /^https?:\/\//i.test(u) && !u.startsWith('https://toolhub') ; return keep(`<a href="${esc(safeUrl(u))}"${ext ? ' rel="noopener"' : ''}>${t}</a>`); });
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[i]);
 }
 
-export function renderMarkdown(src) {
-  const lines = src.replace(/\r\n?/g, '\n').split('\n'), out = [], toc = [], ctx = { images: [] };
+export function renderMarkdown(src, { sizeOf } = {}) {
+  const lines = src.replace(/\r\n?/g, '\n').split('\n'), out = [], toc = [], ctx = { images: [], sizeOf };
   let i = 0;
   const para = [];
   const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(' '), ctx)}</p>`); para.length = 0; } };

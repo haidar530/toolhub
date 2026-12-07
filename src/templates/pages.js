@@ -12,6 +12,7 @@ import demos from '../content/demo-data.json' with { type: 'json' };
 
 const list = (a) => (a?.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
 const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(2)} MB` : `${Math.round(n / 1024 * 10) / 10} KB`);
+const catOg = (cat) => (cat ? { image: `/images/og/${cat.slug}.jpg`, imageAlt: `${cat.name} on ${site.name}: ${cat.short}` } : {});
 export function demoFigure(slug) {
   const d = demos[slug]; if (!d) return '';
   const alpha = slug === 'image-background-remover', fig = (x, alt, label) => `<figure class="ba-item${alpha && label === 'After' ? ' ba-alpha' : ''}"><img src="${esc(x.file)}" alt="${esc(alt)}" width="${x.width}" height="${x.height}" loading="lazy" decoding="async"><figcaption><strong>${label}</strong></figcaption></figure>`;
@@ -67,7 +68,7 @@ ${art.length ? `<section class="section" style="padding-top:0"><div class="conta
 
 const fmtDate = (d) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '');
 export function articleCard(a, { featured = false } = {}) {
-  const thumb = a.image ? `<img src="${esc(a.image)}" alt="${esc(a.imageAlt)}" width="1200" height="630" loading="lazy" decoding="async">` : icon(a.icon || 'book-open');
+  const thumb = a.image ? `<img src="${esc(a.image)}" alt="${esc(a.imageAlt)}" width="${a.imageW}" height="${a.imageH}" loading="lazy" decoding="async">` : icon(a.icon || 'book-open');
   return `<a class="card article-card${featured ? ' article-featured' : ''}" href="/blog/${esc(a.slug)}/"><div class="thumb${a.image ? ' has-img' : ''}">${thumb}</div><div class="body"><div class="meta"><span class="badge">${esc(a.category)}</span>${a.hidden ? `<span class="badge badge-warn">${a.scheduled ? 'Scheduled' : 'Draft'}</span>` : ''}</div><h3>${esc(a.title)}</h3><p>${esc(a.description)}</p><div class="meta muted">${a.published ? `<time datetime="${esc(a.published)}">${esc(fmtDate(a.published))}</time> · ` : ''}${a.readingMinutes} min read</div></div></a>`;
 }
 
@@ -99,7 +100,7 @@ ${rel.length ? `<section class="section" style="padding-top:0"><h2>Related artic
 <section class="section" style="padding-top:0"><h2>Related categories</h2><div class="grid grid-cats">${others.map(categoryCard).join('')}</div></section></div>`;
   const ld = [bc.ld, itemList(`${cat.name} on ${site.name}`, `/${cat.slug}/`, list_)];
   if (cc.faq) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: cc.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
-  return page({ title: `Free Online ${cat.name}`, description: `${cat.short} ${list_.length ? `${list_.length} free ${list_.length === 1 ? 'tool' : 'tools'} available.` : ''}`.trim(), path: `/${cat.slug}/`, body, assets, ld, current: '' });
+  return page({ title: `Free Online ${cat.name}`, description: `${cat.short} ${list_.length ? `${list_.length} free ${list_.length === 1 ? 'tool' : 'tools'} available.` : ''}`.trim(), path: `/${cat.slug}/`, body, assets, ld, current: '', og: catOg(cat) });
 }
 
 export function toolPage(t, { assets, articles }) {
@@ -135,7 +136,7 @@ ${adSlot('toolBelowResults')}
 <aside class="card side-box" aria-label="Related">${related.length ? `<h2>Related tools</h2><ul>${related.map((r) => `<li><a href="${esc(r.url)}">${icon(r.icon)} ${esc(r.name)}</a></li>`).join('')}</ul>` : ''}${relArticles.length ? `<h2 style="margin-top:1rem">Related articles</h2><ul>${relArticles.map((a) => `<li><a href="/blog/${esc(a.slug)}/">${esc(a.title)}</a></li>`).join('')}</ul>` : ''}<h2 style="margin-top:1rem">More ${esc(cat.name.toLowerCase())}</h2><p style="margin:0"><a href="/${cat.slug}/">See all ${esc(cat.name)}</a></p></aside></div></div>`;
   const ld = [bc.ld, { '@context': 'https://schema.org', '@type': 'WebApplication', name: t.name, url: abs(t.url), description: t.description, applicationCategory: 'UtilitiesApplication', isAccessibleForFree: true, inLanguage: 'en', operatingSystem: 'Any (modern web browser)', browserRequirements: t.browser, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }];
   if (c.faq?.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: c.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
-  return page({ title: c.title || `${t.name} – Free Online Tool`, description: c.meta || t.description, path: t.url, body, assets: { ...assets, extraScripts: [assets.toolPage] }, ld, current: '' });
+  return page({ title: c.title || `${t.name} – Free Online Tool`, description: c.meta || t.description, path: t.url, body, assets: { ...assets, extraScripts: [assets.toolPage] }, ld, current: '', og: catOg(categoryById[t.category]) });
 }
 
 export function blogIndex({ assets, articles, includeDrafts }) {
@@ -158,7 +159,7 @@ export function articlePage(a, { assets, articles }) {
   const rel = (a.tools || []).map((s) => toolBySlug[s]).filter((x) => x && isPublished(x));
   const more = articles.filter((x) => x.slug !== a.slug).sort((x, y) => (y.categoryId === a.categoryId) - (x.categoryId === a.categoryId)).slice(0, 3);
   const toc = a.toc.length > 2 ? `<nav class="card toc" aria-label="Table of contents"><strong>Contents</strong><ol>${a.toc.map((t) => `<li><a href="#${esc(t.id)}">${esc(t.text)}</a></li>`).join('')}</ol></nav>` : '';
-  const fig = a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.imageAlt)}" width="1200" height="630" decoding="async" fetchpriority="high">${a.imageCaption ? `<figcaption>${esc(a.imageCaption)}</figcaption>` : ''}</figure>` : '';
+  const fig = a.image ? `<figure class="article-hero"><img src="${esc(a.image)}" alt="${esc(a.imageAlt)}" width="${a.imageW}" height="${a.imageH}" decoding="async" fetchpriority="high">${a.imageCaption ? `<figcaption>${esc(a.imageCaption)}</figcaption>` : ''}</figure>` : '';
   const url = `/blog/${a.slug}/`, shareTitle = encodeURIComponent(a.title);
   const body = `<div class="container">${bc.html}<article class="prose article" style="margin:0 auto 2rem"><div class="meta" style="margin-bottom:.6rem"><span class="badge">${esc(a.category)}</span>${a.hidden ? `<span class="badge badge-warn">${a.scheduled ? 'SCHEDULED' : 'DRAFT'} – not published</span>` : ''}</div>
 <h1>${esc(a.title)}</h1><p class="lead muted">${esc(a.description)}</p>
@@ -171,7 +172,7 @@ ${more.length ? `<h2 id="more-articles">More articles</h2><div class="grid grid-
   const ld = [bc.ld];
   if (!a.hidden) ld.push({ '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.description, datePublished: a.published, ...(a.updated ? { dateModified: a.updated } : {}), ...(a.image ? { image: [abs(a.image)] } : {}), mainEntityOfPage: abs(url), wordCount: a.words, ...(a.keywords.length ? { keywords: a.keywords.join(', ') } : {}), author: { '@type': 'Organization', name: site.name, url: abs('/') }, publisher: { '@type': 'Organization', name: site.name, url: abs('/'), logo: { '@type': 'ImageObject', url: abs(site.logo) } } });
   const extraHead = a.published && !a.hidden ? `<meta property="article:published_time" content="${esc(a.published)}">${a.updated ? `<meta property="article:modified_time" content="${esc(a.updated)}">` : ''}<meta property="article:section" content="${esc(a.category)}">` : '';
-  return page({ title: a.seoTitle || a.title, description: a.description, path: url, body, assets, ld, current: '/blog/', ogType: 'article', noindex: a.hidden || a.noindex, canonical: a.canonical || undefined, extraHead, og: { ...(a.image ? { image: a.image } : {}), pinImage: a.image || '/images/pin-default.png' } });
+  return page({ title: a.seoTitle || a.title, description: a.description, path: url, body, assets, ld, current: '/blog/', ogType: 'article', noindex: a.hidden || a.noindex, canonical: a.canonical || undefined, extraHead, og: { ...(a.image ? { image: a.image, imageAlt: a.imageAlt, ...(a.imageW === 1200 && a.imageH === 630 ? {} : { noSize: true }) } : {}), pinImage: a.image || '/images/pin-default.png' } });
 }
 
 export function legalPage(key, { assets }) {

@@ -27,5 +27,5 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - Legal pages (Privacy, Terms, Disclaimer) are **drafts for owner/legal review**.
 - Blog: 15 articles in `content/blog/` are **drafts** (`draft:true`), noindexed and excluded from the sitemap; they have no invented author or date. Review for accuracy before publishing.
 - Contact page has no form (no backend); it shows the owner's email address as a mailto link (`contactEmail` in `site.config.js`).
-- Seven small tool pages (e.g. base64, text reverser) are under 250 words; see SEO-AUDIT.md for all remaining issues.
+- Social sharing images exist per category only (not per tool); blog featured images are not supplied yet. See SEO-AUDIT.md for all remaining issues.
 - Ads are disabled; consent management is not implemented.

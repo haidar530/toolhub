@@ -27,6 +27,7 @@ describe('markdown', () => {
 
 describe('front matter and loader', () => {
   const mk = (files) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-')), pub = fs.mkdtempSync(path.join(os.tmpdir(), 'pub-')); fs.mkdirSync(path.join(pub, 'images/blog'), { recursive: true }); for (const [n, c] of Object.entries(files)) fs.writeFileSync(path.join(d, n), c); return { dir: d, publicDir: pub }; };
+  const fakeWebp = (w, h) => { const b = Buffer.alloc(30); b.write('RIFF', 0); b.write('WEBP', 8); b.write('VP8X', 12); b.writeUIntLE(w - 1, 24, 3); b.writeUIntLE(h - 1, 27, 3); return b; };
   const body = '\nIntro text.\n\n## One\n\nText.\n\n## Two\n\nText.\n\n## Three\n\nText.\n';
   it('parses lists, booleans and quotes', () => { const { meta } = parseFrontMatter('---\ntitle: "A: B"\ntools: [qr-code-generator, password-generator]\ndraft: false\n# comment\n---\nx'); expect(meta).toEqual({ title: 'A: B', tools: ['qr-code-generator', 'password-generator'], draft: false }); });
   it('published, draft, scheduled and default-draft behave correctly', () => {
@@ -35,9 +36,16 @@ describe('front matter and loader', () => {
     expect(r.a.hidden).toBe(false); expect(r.b.hidden).toBe(true); expect(r.c.scheduled).toBe(true); expect(r.c.hidden).toBe(true); expect(r.d.draft).toBe(true); expect(r.a.toc.length).toBe(3); expect(r.a.readingMinutes).toBe(1);
   });
   it('picks up public/images/blog/<slug>.webp and demands alt text', () => {
-    const o = mk({ 'p.md': `---\ntitle: P\ndescription: d\n---${body}` }); fs.writeFileSync(path.join(o.publicDir, 'images/blog/p.webp'), 'x');
+    const o = mk({ 'p.md': `---\ntitle: P\ndescription: d\n---${body}` }); fs.writeFileSync(path.join(o.publicDir, 'images/blog/p.webp'), fakeWebp(800, 600));
     expect(() => loadArticles(o)).toThrow(/imageAlt/);
-    fs.writeFileSync(path.join(o.dir, 'p.md'), `---\ntitle: P\ndescription: d\nimageAlt: "A picture"\n---${body}`); expect(loadArticles(o)[0].image).toBe('/images/blog/p.webp');
+    fs.writeFileSync(path.join(o.dir, 'p.md'), `---\ntitle: P\ndescription: d\nimageAlt: "A picture"\n---${body}`); const [a] = loadArticles(o); expect(a.image).toBe('/images/blog/p.webp'); expect([a.imageW, a.imageH]).toEqual([800, 600]);
+  });
+  it('rejects a featured image that is not a real WebP and reads real dimensions for body images', () => {
+    const o = mk({ 'p.md': `---\ntitle: P\ndescription: d\nimageAlt: "A picture"\n---${body}` }); fs.writeFileSync(path.join(o.publicDir, 'images/blog/p.webp'), 'not a webp, just renamed');
+    expect(() => loadArticles(o)).toThrow(/not a valid WebP/);
+    fs.writeFileSync(path.join(o.publicDir, 'images/blog/p.webp'), fakeWebp(1200, 630)); fs.writeFileSync(path.join(o.publicDir, 'images/blog/in.webp'), fakeWebp(640, 360));
+    fs.writeFileSync(path.join(o.dir, 'p.md'), `---\ntitle: P\ndescription: d\nimageAlt: "A picture"\n---${body}\n![Inline](/images/blog/in.webp)\n`);
+    expect(loadArticles(o)[0].html).toContain('width="640" height="360"');
   });
   it('fails with a helpful message for bad input', () => {
     expect(() => loadArticles(mk({ 'x.md': '---\ntitle: X\n---\nbody' }))).toThrow(/description is required/);

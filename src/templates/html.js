@@ -96,8 +96,8 @@ ${noindex ? '<meta name="robots" content="noindex,nofollow">' : '<meta name="rob
 <meta name="theme-color" content="${site.theme.light.primary}">
 <link rel="icon" href="${esc(site.favicon)}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${esc(site.appleTouchIcon)}">
-<meta property="og:site_name" content="${esc(site.name)}"><meta property="og:type" content="${ogType}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}"><meta property="og:locale" content="${site.seo.locale}">
-<meta name="twitter:card" content="${site.seo.twitterCard}"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}">
+<meta property="og:site_name" content="${esc(site.name)}"><meta property="og:type" content="${ogType}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">${og.noSize ? '' : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}${(og.imageAlt || !og.image) ? `<meta property="og:image:alt" content="${esc(og.imageAlt || `${site.name}: ${site.tagline}`)}">` : ''}<meta property="og:locale" content="${site.seo.locale}">
+<meta name="twitter:card" content="${site.seo.twitterCard}"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}">${og.imageAlt ? `<meta name="twitter:image:alt" content="${esc(og.imageAlt)}">` : ''}
 ${og.pinImage ? `<meta property="pinterest:image" content="${esc(pin)}">` : ''}
 ${site.pinterestVerification ? `<meta name="p:domain_verify" content="${esc(site.pinterestVerification)}">` : ''}
 <meta name="pinterest-rich-pin" content="false">

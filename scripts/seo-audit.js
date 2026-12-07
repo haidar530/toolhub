@@ -38,6 +38,7 @@ for (const p of pages) {
   for (const k of ['title', 'description', 'url', 'image', 'type', 'site_name']) if (!p.og[k]) e(`missing og:${k}`);
   if (p.og.url !== origin + p.url) e('og:url differs from canonical');
   if (!p.og.image?.startsWith(origin)) e('og:image is not absolute on this origin');
+  if (p.og.image?.startsWith(origin) && !fs.existsSync(path.join(dist, p.og.image.slice(origin.length)))) e(`og:image file missing in dist: ${p.og.image}`);
   if (!p.tw.includes('card') || !p.tw.includes('image')) e('missing twitter card tags');
   for (const t of ['BreadcrumbList', 'WebApplication']) if (!p.ld.includes(t)) e(`missing ${t} JSON-LD`);
   if (p.ld.includes('INVALID')) e('invalid JSON-LD');
