@@ -294,3 +294,12 @@ table.data th,table.data td{border-bottom:1px solid var(--border);padding:.5rem 
 .colorpair [aria-invalid="true"]{border-color:var(--error)}.colorpair [aria-invalid="true"]~*,.colorpair .slider-msg{color:var(--error)}
 .crop-wrap[hidden],.colorpair[hidden],.cmp [hidden]{display:none!important}
 [hidden]{display:none!important}
+/* invoice / receipt */
+.doc-row{display:grid;grid-template-columns:minmax(0,1fr) 5.5rem 7rem 7rem auto;gap:.5rem;align-items:center;margin:.35rem 0}
+.doc-hdr{font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:0}.doc-amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+@media (max-width:640px){.doc-hdr{display:none}.doc-row{grid-template-columns:1fr 1fr;padding:.5rem;border:1px solid var(--border);border-radius:10px}.doc-row>:first-child{grid-column:1/-1}}
+.doc-preview{--pv-accent:#2563eb;background:#fff;color:#111827;border:1px solid var(--border);border-radius:12px;padding:1.25rem;max-width:760px;font-size:.92rem;overflow:auto}
+.pv-head{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.pv-title{font-size:1.6rem;font-weight:800;color:var(--pv-accent)}.pv-logo{max-height:48px;max-width:160px;display:block;margin-bottom:.4rem}.pv-meta{text-align:right}
+.pv-parties{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}.pv-parties small,.pv-notes small{display:block;color:#6b7280;font-weight:700}.pv-pre{white-space:pre-line;color:#374151}
+.pv-table{width:100%;border-collapse:collapse}.pv-table th{background:#f0f4fb;text-align:right;padding:.4rem;font-size:.8rem;color:#4b5563}.pv-table th:first-child,.pv-table td:first-child{text-align:left}.pv-table td{padding:.4rem;text-align:right;border-bottom:1px solid #e5e7eb;font-variant-numeric:tabular-nums}
+.pv-totals{margin:.75rem 0 0 auto;max-width:280px}.pv-tot{display:flex;justify-content:space-between;padding:.15rem 0}.pv-tot.b{font-weight:800;font-size:1.1rem;border-top:2px solid #111827;margin-top:.3rem;padding-top:.4rem}.pv-notes{margin-top:1rem}

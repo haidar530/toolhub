@@ -25,4 +25,14 @@ await run('blur: visual region picker is hidden for whole image and drives the n
   has(await text(p), 'does not securely hide');
 });
 
+import { pdfText, pageImages } from './pdfutil.js';
+import { saveDownload } from './harness.js';
+await run('invoice: live preview, fixed + percent discount, tax, shipping, logo and PDF agree', 'invoice-generator', async (p, { root }) => {
+  await root.getByLabel('Business name').fill('Acme Ltd'); await root.getByPlaceholder('Description').first().fill('Widgets'); await root.getByLabel('Quantity').first().fill('3'); await root.getByLabel('Unit price').first().fill('19.99');
+  await root.getByLabel('Discount (%)').fill('10'); await root.getByLabel('Discount (fixed amount)').fill('5'); await root.getByLabel('Tax rate (%)').fill('8'); await root.getByLabel('Shipping / fees').fill('4.5');
+  await root.getByLabel('Logo image (PNG or JPG, optional)').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await mk(p, { w: 200, h: 80, kind: 'redsquare', type: 'image/png' }) });
+  await p.waitForSelector('.doc-preview img.pv-logo'); const pv = await p.locator('.doc-preview').innerText(); has(pv, '$57.39'); has(pv, 'Widgets'); has(pv, 'Acme Ltd'); has(pv, '−$11.00');
+  const d = await saveDownload(p, () => root.getByRole('button', { name: 'Download PDF' }).click()); const t = await pdfText(d.buf); has(t, '$57.39'); has(t, '$59.97'); has(t, 'Widgets'); ok(await pageImages(d.buf, 1), 'renders with logo');
+  await root.getByLabel('Quantity').first().fill('-1'); has(await text(p), 'must be 0 or more');
+});
 await finish();
