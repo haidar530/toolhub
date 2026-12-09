@@ -76,18 +76,39 @@ export function visualToPage(vx, vy, W, H, rot) {
 }
 export const visualSize = (W, H, rot) => (rot % 180 === 90 ? { vw: H, vh: W } : { vw: W, vh: H });
 
-export async function addPageNumbers(bytes, { position = 'bottom-center', format = '{n}', start = 1, size = 11, margin = 28, pages = null, color = [0.15, 0.15, 0.15], sequential = false } = {}) {
-  // sequential=false: label = physical page index + start - 1 (skipping the cover still shows 2 on page 2); true: count only the numbered pages.
-  const doc = await loadPdf(bytes), font = await doc.embedFont(StandardFonts.Helvetica), total = doc.getPageCount(), idx = pages || doc.getPageIndices(); let counter = start;
+/** Validate the numbering range. from/to are 1-based physical pages; returns { idx (0-based), from, to, start, last } or throws a readable Error. */
+export function resolveNumbering({ from, to, start, pageCount }) {
+  const intOf = (v, what) => { const t = String(v ?? '').trim(); if (!/^-?\d+$/.test(t)) throw new Error(`${what} must be a whole number.`); return Number(t); };
+  const f = intOf(from, 'Start page'), t = intOf(to, 'End page'), s = intOf(start, 'Starting page number');
+  if (f < 1 || f > pageCount) throw new Error(`Start page must be between 1 and ${pageCount}.`);
+  if (t < 1 || t > pageCount) throw new Error(`End page must be between 1 and ${pageCount}.`);
+  if (t < f) throw new Error('End page cannot be before the start page.');
+  if (s < 0 || s > 999999) throw new Error('Starting page number must be between 0 and 999999.');
+  return { from: f, to: t, start: s, last: s + (t - f), idx: Array.from({ length: t - f + 1 }, (_, k) => f - 1 + k) };
+}
+
+export async function addPageNumbers(bytes, { position = 'bottom-center', format = '{n}', start = 1, size = 11, margin = 28, pages = null, color = [0.15, 0.15, 0.15], sequential = false, total = null } = {}) {
+  // sequential=false: label = physical page index + start - 1; true: count only the numbered pages, first numbered page shows `start`.
+  // {total} = the last number shown when sequential, else the page count (override with `total`).
+  const doc = await loadPdf(bytes), font = await doc.embedFont(StandardFonts.Helvetica), pc = doc.getPageCount(), idx = pages || doc.getPageIndices(); let counter = start;
+  const totalLabel = total ?? (sequential ? start + idx.length - 1 : pc);
   for (const i of idx) {
     const page = doc.getPage(i), { width: W, height: H } = page.getSize(), rot = page.getRotation().angle, { vw, vh } = visualSize(W, H, rot);
-    const label = format.replace(/\{n\}/g, String(sequential ? counter : i + start)).replace(/\{total\}/g, String(total)); counter++;
+    const label = format.replace(/\{n\}/g, String(sequential ? counter : i + start)).replace(/\{total\}/g, String(totalLabel)); counter++;
     const tw = font.widthOfTextAtSize(label, size), [v, hz] = position.split('-');
     const vx = hz === 'left' ? margin : hz === 'right' ? vw - margin - tw : (vw - tw) / 2, vy = v === 'top' ? vh - margin - size * 0.75 : margin;
     const m = visualToPage(vx, vy, W, H, rot);
     page.drawText(label, { x: m.x, y: m.y, size, font, color: rgb(...color), rotate: degrees(m.angle) });
   }
   return doc.save();
+}
+
+/** One page of the result, produced by the same code as the download (so the preview cannot drift from it). pageIndex is 0-based. */
+export async function previewNumberedPage(bytes, pageIndex, opts, numbering) {
+  const src = await loadPdf(bytes), one = await PDFDocument.create(), [pg] = await one.copyPages(src, [pageIndex]); one.addPage(pg); const inRange = pageIndex >= numbering.from - 1 && pageIndex <= numbering.to - 1;
+  if (!inRange) return { bytes: await one.save(), label: null };
+  const n = numbering.start + (pageIndex - (numbering.from - 1)), out = await addPageNumbers(await one.save(), { ...opts, start: n, pages: [0], sequential: true, total: numbering.last });
+  return { bytes: out, label: n };
 }
 
 /** Images (JPEG/PNG bytes) → PDF. fit: 'page' (scaled onto a page size) | 'image' (page = image size). */

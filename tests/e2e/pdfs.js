@@ -74,12 +74,32 @@ await run('rotate: 90/180/270 match the downloaded file, existing rotation, page
 await run('rotate: unrotated pages change page dimensions as expected', 'rotate-pdf', async (p, { root }) => {
   await upload(p, pdfFile(await makePdf(3))); await waitRows(p, 1); await go(root, 'Rotate PDF'); await resultsReady(p); const d = await dlRow(p, root); const info = await pdfInfo(d.buf); eq(info.pages.map((x) => x.rotate).join(','), '90,90,90'); eq(info.pages[0].w, 400); eq(info.pages[0].h, 300);
 });
-await run('numbers pages with format, start, skip first', 'add-pdf-page-numbers', async (p, { root }) => {
-  await upload(p, pdfFile(await makePdf(3))); await waitRows(p, 1); await root.getByLabel('Format').selectOption('Page {n} of {total}'); await root.getByLabel('First number', { exact: true }).fill('1'); await root.getByLabel('Do not number the first page (cover)').check(); await go(root, 'Add page numbers'); await resultsReady(p);
-  const d = await dlRow(p, root); const t = await pdfPageTexts(d.buf); ok(!t[0].includes('of 3'), 'cover has no number'); has(t[1], 'Page 2 of 3'); has(t[2], 'Page 3 of 3');
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'); const doc = await pdfjs.getDocument({ data: new Uint8Array(d.buf), verbosity: 0 }).promise; const items = (await (await doc.getPage(2)).getTextContent()).items; const n = items.find((i) => i.str.includes('Page 2 of 3')); ok(n && Math.abs(n.transform[4] + n.width / 2 - 150) < 2 && n.transform[5] < 45, 'bottom centre');
-  await root.getByLabel('Position').selectOption('top-right'); await go(root, 'Add page numbers'); await resultsReady(p); const d2 = await dlRow(p, root); const it2 = (await (await (await pdfjs.getDocument({ data: new Uint8Array(d2.buf), verbosity: 0 }).promise).getPage(2)).getTextContent()).items.find((i) => i.str.includes('Page 2 of 3')); ok(it2.transform[4] > 200 && it2.transform[5] > 350, `top right ${it2.transform[4]},${it2.transform[5]}`);
-  await root.getByLabel('Only number these pages').fill('9'); await go(root, 'Add page numbers'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist'));
+await run('page numbers: start page, starting number, end page; preview matches download', 'add-pdf-page-numbers', async (p, { root }) => {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'); const strip = (t) => t.replace(/Doc \d+ body/, '').trim();
+  const itemOf = async (buf, n, re) => { const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), verbosity: 0 }).promise; return (await (await doc.getPage(n)).getTextContent()).items.find((i) => re.test(i.str)); };
+  await upload(p, pdfFile(await makePdf(10, 'Doc'), 'ten.pdf')); await waitRows(p, 1); await p.waitForSelector('.pn-preview canvas');
+  eq(await root.getByLabel('End numbering at PDF page').inputValue(), '10'); eq(await root.getByLabel('Starting page number').inputValue(), '1');
+  await root.getByLabel('Format').selectOption('Page {n} of {total}'); await root.getByLabel('Start numbering from PDF page').fill('3'); await root.getByLabel('Preview PDF page').fill('3');
+  await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('PDF page 3 of 10: shows the number 1. Numbers go on pages 3–10 (8 pages), from 1 to 8')); has(await text(p), 'from 1 to 8');
+  const box = await p.locator('.pn-preview canvas').evaluate((c) => { const g = c.getContext('2d'), w = c.width, h = c.height, d = g.getImageData(Math.floor(w * 0.4), Math.floor(h * 0.9), Math.floor(w * 0.2), Math.floor(h * 0.1)).data; let dark = 0; for (let k = 0; k < d.length; k += 4) if (d[k] < 120) dark++; return dark; }); ok(box > 20, 'preview shows ink where the number is: ' + box);
+  await root.getByLabel('Preview PDF page').fill('2'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('no number added'));
+  await go(root, 'Add page numbers'); await resultsReady(p); let d = await dlRow(p, root); eq((await pdfInfo(d.buf)).count, 10); let t = await pdfPageTexts(d.buf);
+  ok(strip(t[0]) === '' && strip(t[1]) === '', 'pages 1-2 unchanged'); has(t[2], 'Page 1 of 8'); has(t[3], 'Page 2 of 8'); has(t[9], 'Page 8 of 8'); const n3 = await itemOf(d.buf, 3, /Page 1 of 8/); ok(Math.abs(n3.transform[4] + n3.width / 2 - 150) < 2 && n3.transform[5] < 45, 'bottom centre on page 3');
+  // custom start number + end page
+  await root.getByLabel('Start numbering from PDF page').fill('2'); await root.getByLabel('Starting page number').fill('10'); await root.getByLabel('End numbering at PDF page').fill('5'); await root.getByLabel('Format').selectOption('{n}');
+  await go(root, 'Add page numbers'); await resultsReady(p); d = await dlRow(p, root); t = await pdfPageTexts(d.buf); ok(strip(t[0]) === '' && strip(t[5]) === '' && strip(t[9]) === '', 'outside range unchanged'); eq(strip(t[1]), '10'); eq(strip(t[4]), '13'); has(await text(p), 'PDF pages 2–5');
+  // position control still works
+  await root.getByLabel('Position').selectOption('top-right'); await go(root, 'Add page numbers'); await resultsReady(p); d = await dlRow(p, root); const tr = await itemOf(d.buf, 2, /^10$/); ok(tr && tr.transform[4] > 200 && tr.transform[5] > 350, `top right ${tr?.transform}`);
+});
+await run('page numbers: invalid ranges and numbers are rejected with clear messages', 'add-pdf-page-numbers', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(4, 'Doc'), 'four.pdf')); await waitRows(p, 1); await p.waitForSelector('.pn-preview canvas');
+  const bad = async (label, val, msg) => { await root.getByLabel(label, { exact: true }).fill(val); await go(root, 'Add page numbers'); await p.waitForFunction((m) => document.querySelector('#tool-root').innerText.includes(m), msg); await root.getByLabel(label, { exact: true }).fill(label === 'Starting page number' ? '1' : label.startsWith('End') ? '4' : '1'); };
+  await bad('Start numbering from PDF page', '9', 'Start page must be between 1 and 4'); await bad('End numbering at PDF page', '7', 'End page must be between 1 and 4'); await bad('Starting page number', '-3', 'between 0 and 999999'); await bad('Starting page number', '1.5', 'whole number');
+  await root.getByLabel('Start numbering from PDF page', { exact: true }).fill('3'); await root.getByLabel('End numbering at PDF page', { exact: true }).fill('2'); await go(root, 'Add page numbers'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('cannot be before the start page'));
+});
+await run('page numbers: controls fit a phone screen', 'add-pdf-page-numbers', async (p, { root }) => {
+  await p.setViewportSize({ width: 360, height: 800 }); await upload(p, pdfFile(await makePdf(3, 'Doc'), 'three.pdf')); await waitRows(p, 1); await p.waitForSelector('.pn-preview canvas');
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); ok(over <= 1, 'no horizontal overflow: ' + over); const b = await p.locator('.pn-preview canvas').boundingBox(); ok(b.width <= 360, 'preview fits: ' + b.width);
 });
 
 // ---- images → PDF
