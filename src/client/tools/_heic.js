@@ -26,10 +26,10 @@ export function heicTool(root, { to }) {
     multiple: true, maxFiles: 30, zipName: `heic-to-${to}`, showSaving: false, decode: decodeHeic,
     accept: '.heic,.heif,image/heic,image/heif', title: 'Drop HEIC photos here or click to choose', hint: 'HEIC / HEIF · processed on your device, never uploaded',
     setup(api) {
-      const q = h('input', { type: 'range', min: 50, max: 100, value: 92, 'aria-label': 'Quality' }), qv = h('output', {}, '92%');
-      q.addEventListener('input', () => { qv.textContent = `${q.value}%`; api.rerun(); });
+      const q = h('input', { type: 'range', min: 50, max: 100, value: 92, 'aria-label': 'Quality', 'data-unit': '%' });
+      q.addEventListener('input', () => { api.rerun(); });
       return {
-        nodes: [lossy ? field('Quality', h('div', { class: 'row', style: { alignItems: 'center' } }, q, qv)) : h('p', { class: 'hint' }, 'PNG is lossless, so the file will be larger than a JPG.')],
+        nodes: [lossy ? field('Quality', q) : h('p', { class: 'hint' }, 'PNG is lossless, so the file will be larger than a JPG.')],
         async run(ctx) {
           const blob = await canvasBlob(drawTo(ctx.bitmap, ctx.width, ctx.height, { bg: lossy ? '#ffffff' : null, smooth: false }), mime, lossy ? Number(q.value) / 100 : undefined);
           return { blob, name: `${ctx.base}.${EXT[mime]}`, width: ctx.width, height: ctx.height, note: ctx.file.size && 'Photo metadata such as location is not carried into the converted file.' };

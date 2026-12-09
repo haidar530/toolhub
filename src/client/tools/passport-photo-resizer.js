@@ -8,8 +8,8 @@ export default (root) => imageTool(root, {
     const cw = numberInput(35, { min: 10, max: 200 }), ch = numberInput(45, { min: 10, max: 200 }); cw.setAttribute('aria-label', 'Custom width in millimetres'); ch.setAttribute('aria-label', 'Custom height in millimetres');
     const dpi = selectEl([['300', '300 DPI (print / most portals)'], ['600', '600 DPI'], ['200', '200 DPI'], ['150', '150 DPI']], '300');
     const bg = h('input', { type: 'color', value: '#ffffff', 'aria-label': 'Background colour' });
-    const shift = h('input', { type: 'range', min: -50, max: 50, value: 0, 'aria-label': 'Move crop up or down' });
-    const zoom = h('input', { type: 'range', min: 100, max: 250, value: 100, 'aria-label': 'Zoom' });
+    const shift = h('input', { type: 'range', min: -50, max: 50, value: 0, 'aria-label': 'Move crop up or down', 'data-unit': '%' });
+    const zoom = h('input', { type: 'range', min: 100, max: 250, value: 100, 'aria-label': 'Zoom', 'data-unit': '%' });
     const limit = numberInput('', { min: 5, max: 5000, step: 1 }); limit.placeholder = 'No limit'; limit.setAttribute('aria-label', 'Maximum file size in KB');
     const custom = h('div', { class: 'row', hidden: true }, field('Width (mm)', cw), field('Height (mm)', ch));
     preset.addEventListener('input', () => { custom.hidden = preset.value !== 'custom'; });

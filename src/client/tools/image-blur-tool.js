@@ -6,7 +6,7 @@ export default (root) => imageTool(root, {
   multiple: true, zipName: 'blurred-images', showSaving: false,
   setup(api) {
     const mode = selectEl([['blur', 'Blur'], ['pixelate', 'Pixelate (mosaic)']], 'blur'), area = selectEl([['all', 'Whole image'], ['region', 'Only a region']], 'all');
-    const amt = h('input', { type: 'range', min: 1, max: 60, value: 12, 'aria-label': 'Strength' });
+    const amt = h('input', { type: 'range', min: 1, max: 60, value: 12, 'aria-label': 'Strength', 'data-unit': '' });
     const rx = numberInput(25, { min: 0, max: 100 }), ry = numberInput(25, { min: 0, max: 100 }), rw = numberInput(50, { min: 1, max: 100 }), rh = numberInput(30, { min: 1, max: 100 });
     rx.setAttribute('aria-label', 'Region left in percent'); ry.setAttribute('aria-label', 'Region top in percent'); rw.setAttribute('aria-label', 'Region width in percent'); rh.setAttribute('aria-label', 'Region height in percent');
     const reg = h('div', { class: 'row', hidden: true }, field('Left (%)', rx), field('Top (%)', ry), field('Width (%)', rw), field('Height (%)', rh)), fmt = selectEl(FORMAT_OPTIONS, 'same');

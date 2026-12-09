@@ -4,7 +4,7 @@ import { unsharp } from '../../engines/image-processing/pixels.js';
 export default (root) => imageTool(root, {
   zipName: 'upscaled', showSaving: false,
   setup(api) {
-    const scale = selectEl([['2', '2× (double)'], ['3', '3×'], ['4', '4×']], '2'), sharp = h('input', { type: 'range', min: 0, max: 100, value: 40, 'aria-label': 'Sharpening' }), fmt = selectEl(FORMAT_OPTIONS, 'same');
+    const scale = selectEl([['2', '2× (double)'], ['3', '3×'], ['4', '4×']], '2'), sharp = h('input', { type: 'range', min: 0, max: 100, value: 40, 'aria-label': 'Sharpening', 'data-unit': '%' }), fmt = selectEl(FORMAT_OPTIONS, 'same');
     [scale, sharp, fmt].forEach((e) => e.addEventListener('input', api.rerun));
     return {
       nodes: [h('div', { class: 'status warn' }, h('span', {}, h('strong', {}, 'How this works: '), 'the image is enlarged with high-quality interpolation and optional sharpening. It does not use AI, so it cannot recover detail that is not in the original. Expect a larger, smoother image rather than a restored one.')), h('div', { class: 'row' }, field('Enlarge by', scale), field('Sharpening', sharp), field('Output format', fmt))],

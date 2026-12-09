@@ -145,3 +145,49 @@ export function seg(options, value, onChange, label) {
   root.append(...btns); root.get = () => cur;
   return root;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Sliders. Every <input type="range"> in a tool is upgraded automatically (see tool-page.js) so that it always has
+// a visible label, a live numeric value with its unit, an editable number box that stays in sync, validation and clamping.
+// Tools can set data-unit ("%", "px", "°", ...) and data-label on the range input; programmatic .value changes are mirrored too.
+const nativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const decimals = (step) => { const s = String(step || ''); return /\./.test(s) ? s.split('.')[1].length : 0; };
+export function enhanceRange(r) {
+  if (!r || r.dataset.enhanced) return; r.dataset.enhanced = '1';
+  const min = r.min === '' ? 0 : Number(r.min), max = r.max === '' ? 100 : Number(r.max), step = r.step && r.step !== 'any' ? Number(r.step) : 1, dec = decimals(r.step);
+  const label = r.dataset.label || r.getAttribute('aria-label') || '', unit = r.dataset.unit || '';
+  if (!r.id) r.id = nextId('r');
+  const hasLabel = !!r.closest('label') || !!document.querySelector(`label[for="${CSS.escape(r.id)}"]`);
+  const fmt = (v) => (dec ? Number(v).toFixed(dec) : String(Math.round(Number(v))));
+  const num = h('input', { type: 'number', class: 'slider-num', min, max, step: r.step || 'any', inputmode: 'decimal', value: fmt(r.value), 'aria-label': `${label || 'Value'} (type a number from ${min} to ${max}${unit ? ' ' + unit : ''})` });
+  const msg = h('span', { class: 'slider-msg', role: 'status', hidden: true });
+  const box = h('span', { class: 'slider-box' }, num, unit ? h('span', { class: 'slider-unit', 'aria-hidden': 'true' }, unit) : null);
+  const wrap = h('div', { class: 'slider' });
+  r.replaceWith(wrap);
+  if (!hasLabel && label) wrap.append(h('label', { class: 'slider-label', for: r.id }, label));
+  const line = h('div', { class: 'slider-line' }, r, box); wrap.append(line, msg);
+  r.setAttribute('aria-valuetext', `${fmt(r.value)}${unit ? ' ' + unit : ''}`);
+  const sync = () => { const v = fmt(r.value); if (document.activeElement !== num) num.value = v; r.setAttribute('aria-valuetext', `${v}${unit ? ' ' + unit : ''}`); };
+  Object.defineProperty(r, 'value', { configurable: true, get() { return nativeValue.get.call(this); }, set(v) { nativeValue.set.call(this, v); num.value = fmt(nativeValue.get.call(this)); msg.hidden = true; num.removeAttribute('aria-invalid'); r.setAttribute('aria-valuetext', `${num.value}${unit ? ' ' + unit : ''}`); } });
+  r.addEventListener('input', () => { sync(); msg.hidden = true; num.removeAttribute('aria-invalid'); });
+  const range = `from ${min} to ${max}${unit ? ' ' + unit : ''}`;
+  num.addEventListener('input', () => {
+    const t = num.value.trim(); const v = Number(t);
+    if (t === '' || !Number.isFinite(v)) { num.setAttribute('aria-invalid', 'true'); msg.hidden = false; msg.textContent = `Enter a number ${range}.`; return; }
+    if (v < min || v > max) { num.setAttribute('aria-invalid', 'true'); msg.hidden = false; msg.textContent = `${label || 'Value'} must be ${range}.`; return; }
+    num.removeAttribute('aria-invalid'); msg.hidden = true; nativeValue.set.call(r, v); r.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  num.addEventListener('change', () => { // leaving the box: snap to a valid value
+    const v = Number(num.value.trim()); let c = Number.isFinite(v) && num.value.trim() !== '' ? Math.min(max, Math.max(min, v)) : Number(r.value);
+    const adjusted = !(Number.isFinite(v) && num.value.trim() !== '') || c !== v;
+    nativeValue.set.call(r, c); num.value = fmt(nativeValue.get.call(r)); num.removeAttribute('aria-invalid');
+    if (adjusted) { msg.hidden = false; msg.textContent = `Adjusted to ${num.value}${unit ? ' ' + unit : ''}, the allowed ${range.replace('from', 'range:')}.`; } else msg.hidden = true;
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  void step;
+}
+export function enhanceRanges(root) {
+  root.querySelectorAll('input[type=range]:not([data-enhanced])').forEach(enhanceRange);
+  const mo = new MutationObserver((muts) => { for (const m of muts) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches?.('input[type=range]')) enhanceRange(n); n.querySelectorAll?.('input[type=range]:not([data-enhanced])').forEach(enhanceRange); } });
+  mo.observe(root, { childList: true, subtree: true }); return mo;
+}

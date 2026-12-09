@@ -1,4 +1,5 @@
 // Shared shell + helpers for image tools. Everything runs in the browser; files are never uploaded.
+import { compareView, fmtKind, dims } from './_compare.js';
 import { h, dropzone, statusBox, urlTracker, download, button, fmtBytes, pct, baseName, sniff } from '../ui.js';
 
 export const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
@@ -96,13 +97,28 @@ export function imageTool(root, cfg) {
     summary.append(button(cfg.multiple ? 'Clear all' : 'Choose another image', () => reset(), 'btn-secondary'));
   }
 
+  function removeItem(it) {
+    token++; it.bitmap.close?.(); if (it.origUrl) urls.revoke(it.origUrl); if (it.result?.url) urls.revoke(it.result.url);
+    items = items.filter((x) => x !== it); it.row.remove();
+    if (!items.length) { reset(); return; }
+    runAll();
+  }
+
   function renderRow(it) {
     const r = it.result, saved = pct(it.file.size, r.blob.size);
     const stats = [`${fmtBytes(it.file.size)} → ${fmtBytes(r.blob.size)}`, r.width ? `${r.width}×${r.height}px` : null, cfg.showSaving !== false ? (saved > 0 ? `${saved}% smaller` : saved < 0 ? `${Math.abs(saved)}% larger` : 'same size') : null].filter(Boolean).join(' · ');
+    const orig = `${fmtKind(it.kind)} · ${dims(it.width, it.height)} · ${fmtBytes(it.file.size)}`;
+    const resInfo = `${fmtKind(null, r.blob.type)} · ${dims(r.width || it.width, r.height || it.height)} · ${fmtBytes(r.blob.size)}`;
+    it.origUrl ??= urls.make(it.file);
+    const view = cfg.compare === false || !r.url ? (r.url ? h('img', { src: r.url, alt: `Result preview for ${it.file.name}`, class: 'thumb', style: { maxWidth: '100%', maxHeight: '320px', objectFit: 'contain' } }) : null)
+      : compareView({ beforeUrl: it.origUrl, afterUrl: r.url, beforeInfo: orig, afterInfo: resInfo, alt: `of ${it.file.name}`, beforeSize: { w: it.width, h: it.height }, afterSize: { w: r.width || it.width, h: r.height || it.height }, slide: cfg.slide !== false });
+    const acts = h('div', { class: 'actions' }, button('Download', () => download(r.blob, r.name), 'btn-primary', { 'aria-label': `Download ${r.name}` }),
+      cfg.multiple ? button('Remove', () => removeItem(it), 'btn-secondary', { 'aria-label': `Remove ${it.file.name}` }) : button('Replace image', () => dz.zone.click(), 'btn-secondary'));
+    it.row.className = 'file-row img-card card';
     it.row.replaceChildren(
-      r.url ? h('img', { src: r.url, alt: `Result preview for ${it.file.name}`, class: 'thumb', style: { maxWidth: '160px', maxHeight: '120px', objectFit: 'contain', background: 'repeating-conic-gradient(#8881 0% 25%, transparent 0% 50%) 50%/16px 16px' } }) : null,
-      h('div', { style: { flex: '1', minWidth: '0' } }, h('strong', { style: { overflowWrap: 'anywhere' } }, r.name), h('div', { class: 'hint' }, stats), r.note ? h('div', { class: 'status warn', style: { marginTop: '.4rem' } }, h('span', {}, r.note)) : null),
-      button('Download', () => download(r.blob, r.name), 'btn-primary', { 'aria-label': `Download ${r.name}` }));
+      h('div', { class: 'img-head' }, h('div', { class: 'img-title' }, h('strong', { class: 'fname', title: r.name }, r.name), h('span', { class: 'hint fname', title: it.file.name }, `Original: ${it.file.name}`)), acts),
+      view,
+      h('div', { class: 'img-stats' }, h('div', { class: 'hint' }, stats), r.note ? h('div', { class: 'status warn' }, h('span', {}, r.note)) : null));
   }
 
   async function zipAll(done) {

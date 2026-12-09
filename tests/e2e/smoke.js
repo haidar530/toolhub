@@ -11,7 +11,7 @@ for (const p of paths) {
     try {
       const isTool = publishedTools().some((t) => t.url === p);
       if (isTool) await page.waitForFunction(() => { const r = document.getElementById('tool-root'); return r && !r.querySelector('.tool-loading'); }, null, { timeout: 15000 });
-      const info = await page.evaluate(() => ({ h1: document.querySelectorAll('h1').length, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, toolErr: !!document.querySelector('#tool-root .status.err') }));
+      const info = await page.evaluate(() => ({ h1: document.querySelectorAll('h1').length, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, toolErr: !!document.querySelector('#tool-root .status.err:not([hidden])') }));
       const problems = [];
       if (info.h1 !== 1) problems.push(`h1 count ${info.h1}`);
       if (info.overflow > 1) problems.push(`horizontal overflow ${info.overflow}px`);

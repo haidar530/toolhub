@@ -9,12 +9,12 @@ export function compressTool(root, { targetBytes = 0, label = '' } = {}) {
     multiple: true, maxFiles: 30, zipName: 'compressed-images',
     setup(api) {
       const fmt = selectEl([['image/jpeg', 'JPEG (smallest for photos)'], ['image/webp', 'WebP (smaller, newer format)']], 'image/jpeg');
-      const q = h('input', { type: 'range', min: 10, max: 100, value: 75, 'aria-label': 'Quality' }), qv = h('output', {}, '75%');
+      const q = h('input', { type: 'range', min: 10, max: 100, value: 75, 'aria-label': 'Quality', 'data-unit': '%' });
       const maxw = numberInput('', { min: 16, max: 20000, step: 1 }); maxw.placeholder = 'No limit'; maxw.setAttribute('aria-label', 'Maximum width in pixels');
       const bg = h('input', { type: 'color', value: '#ffffff', 'aria-label': 'Background for transparent areas' });
-      q.addEventListener('input', () => { qv.textContent = `${q.value}%`; api.rerun(); });
+      q.addEventListener('input', () => { api.rerun(); });
       [fmt, maxw, bg].forEach((e) => e.addEventListener('input', api.rerun));
-      const nodes = [h('div', { class: 'row' }, field('Output format', fmt), targetBytes ? null : field('Quality', h('div', { class: 'row', style: { alignItems: 'center' } }, q, qv)), targetBytes ? null : field('Max width (px, optional)', maxw), field('Background if transparent', bg, 'PNG transparency is replaced by this colour in JPEG.'))];
+      const nodes = [h('div', { class: 'row' }, field('Output format', fmt), targetBytes ? null : field('Quality', q), targetBytes ? null : field('Max width (px, optional)', maxw), field('Background if transparent', bg, 'PNG transparency is replaced by this colour in JPEG.'))];
       if (targetBytes) nodes.unshift(h('p', {}, h('strong', {}, `Target: ${fmtBytes(targetBytes, true)} or smaller. `), 'The tool lowers quality first and only shrinks the dimensions if quality alone cannot reach the target.'));
       return {
         nodes,

@@ -15,7 +15,7 @@ const text = (p) => p.locator('#tool-root').innerText();
 await run('quality slider reduces size; max width resizes', 'image-compressor', async (p, { root }) => {
   const src = await mk(p, { w: 1200, h: 900, kind: 'noise', q: 0.98 }); await put(p, src, 'big.jpg', 'image/jpeg'); await settle(p);
   const a = await dl(p, root); ok(a.buf.length < src.length * 0.9, `smaller ${a.buf.length} < ${src.length}`); eq(a.name, 'big-compressed.jpg'); has(await rowText(root), 'smaller');
-  await root.getByLabel('Quality').fill('20'); await settle(p); const b = await dl(p, root); ok(b.buf.length < a.buf.length, 'lower quality is smaller');
+  await root.getByLabel('Quality', { exact: true }).fill('20'); await settle(p); const b = await dl(p, root); ok(b.buf.length < a.buf.length, 'lower quality is smaller');
   await root.getByLabel('Maximum width in pixels').fill('600'); await settle(p); const c = await dl(p, root); const pr = await probe(p, c.buf, 'image/jpeg'); eq(pr.width, 600); eq(pr.height, 450);
   await root.getByLabel('Output format').selectOption('image/webp'); await settle(p); const d = await dl(p, root); eq(d.buf.slice(0, 4).toString(), 'RIFF'); eq(d.buf.slice(8, 12).toString(), 'WEBP');
 });
@@ -126,7 +126,7 @@ await run('2× upscaling doubles size; huge result refused', 'image-upscaler', a
   await p.locator('#tool-root input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: await mk(p, { w: 4500, h: 4500, kind: 'flat', type: 'image/png' }) }); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('too large for a browser'), null, { timeout: 40000 });
 });
 await run('region blur changes only the region', 'image-blur-tool', async (p, { root }) => {
-  await put(p, await mk(p, { w: 200, h: 100, kind: 'halves', type: 'image/png' }), 'b.png', 'image/png'); await settle(p); await root.getByLabel('Area').selectOption('region'); await root.getByLabel('Region left in percent').fill('40'); await root.getByLabel('Region top in percent').fill('0'); await root.getByLabel('Region width in percent').fill('20'); await root.getByLabel('Region height in percent').fill('100'); await root.getByLabel('Strength').fill('20'); await settle(p);
+  await put(p, await mk(p, { w: 200, h: 100, kind: 'halves', type: 'image/png' }), 'b.png', 'image/png'); await settle(p); await root.getByLabel('Area').selectOption('region'); await root.getByLabel('Region left in percent').fill('40'); await root.getByLabel('Region top in percent').fill('0'); await root.getByLabel('Region width in percent').fill('20'); await root.getByLabel('Region height in percent').fill('100'); await root.getByLabel('Strength', { exact: true }).fill('20'); await settle(p);
   let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[10, 50], [190, 50], [99, 50], [105, 50]]); expectPx(pr.px[0], [255, 0, 0, 255], 'outside left untouched'); expectPx(pr.px[1], [0, 0, 255, 255], 'outside right untouched'); ok(pr.px[2][0] > 20 && pr.px[2][0] < 235, 'blurred boundary ' + pr.px[2]); ok(pr.px[2][2] > 20 && pr.px[3][2] > 20, 'blue bleeds in');
   await root.getByLabel('Effect').selectOption('pixelate'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[10, 50]]); expectPx(pr.px[0], [255, 0, 0, 255], 'still untouched outside');
 });

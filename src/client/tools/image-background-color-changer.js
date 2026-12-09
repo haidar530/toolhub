@@ -6,7 +6,7 @@ export default (root) => imageTool(root, {
   setup(api) {
     const mode = selectEl([['fill', 'Fill transparent areas with a colour'], ['replace', 'Replace a solid background colour'], ['remove', 'Make a solid background transparent']], 'fill');
     const col = h('input', { type: 'color', value: '#ffffff', 'aria-label': 'New background colour' }), src = h('input', { type: 'color', value: '#ffffff', 'aria-label': 'Colour to replace' }), auto = h('input', { type: 'checkbox', checked: true });
-    const tol = h('input', { type: 'range', min: 0, max: 120, value: 30, 'aria-label': 'Tolerance' }), soft = h('input', { type: 'range', min: 0, max: 60, value: 20, 'aria-label': 'Edge softness' }), conn = h('input', { type: 'checkbox', checked: true }), fmt = selectEl(FORMAT_OPTIONS, 'same');
+    const tol = h('input', { type: 'range', min: 0, max: 120, value: 30, 'aria-label': 'Tolerance', 'data-unit': '' }), soft = h('input', { type: 'range', min: 0, max: 60, value: 20, 'aria-label': 'Edge softness', 'data-unit': '' }), conn = h('input', { type: 'checkbox', checked: true }), fmt = selectEl(FORMAT_OPTIONS, 'same');
     const srcRow = h('div', { class: 'row', hidden: true }, h('label', { class: 'check' }, auto, 'Detect the background colour automatically'), field('Colour to replace', src), field('Tolerance', tol), field('Edge softness', soft), h('label', { class: 'check' }, conn, 'Only change areas connected to the edge'));
     const colF = field('New colour', col);
     mode.addEventListener('input', () => { srcRow.hidden = mode.value === 'fill'; colF.hidden = mode.value === 'remove'; });
