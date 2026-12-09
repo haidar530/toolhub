@@ -31,11 +31,11 @@ export function compressTool(root, { targetBytes = 0, label = '' } = {}) {
             const cw = Math.max(1, Math.round(ctx.width * scale)), ch = Math.max(1, Math.round(ctx.height * scale)), canvas = drawTo(ctx.bitmap, cw, ch, { bg: bgc });
             const r = await searchQuality(async (qq) => (await canvasBlob(canvas, mime, qq)).size, targetBytes);
             last = { r, cw, ch, canvas };
-            if (r.ok) { const blob = await canvasBlob(canvas, mime, r.quality); return finish(ctx, blob, mime, cw, ch, scale < 1 ? `To reach the target the image was reduced to ${cw}×${ch}px (${Math.round(scale * 100)}% of its original size).` : ''); }
+            if (r.ok) { const blob = await canvasBlob(canvas, mime, r.quality); if (blob.size > targetBytes) { scale *= 0.9; continue; } return finish(ctx, blob, mime, cw, ch, `Reached ${fmtBytes(blob.size)} (limit ${fmtBytes(targetBytes, true)}) at ${Math.round(r.quality * 100)}% quality.` + (scale < 1 ? ` Quality alone was not enough, so the image was also resized from ${ctx.width}×${ctx.height}px to ${cw}×${ch}px (${Math.round(scale * 100)}% of its original size).` : ' Dimensions unchanged.') + (ctx.file.size <= targetBytes ? ' The original was already under the limit.' : '')); }
             scale *= 0.85; if (Math.max(ctx.width, ctx.height) * scale < 32) break;
           }
           const blob = await canvasBlob(last.canvas, mime, last.r.quality);
-          throw new Error(`Could not reach ${fmtBytes(targetBytes, true)} without making the image unreadable (smallest result: ${fmtBytes(blob.size)}). Try a larger target.`);
+          throw new Error(`Could not get this image under ${fmtBytes(targetBytes, true)} without making it unreadable (the smallest attempt was ${fmtBytes(blob.size)} at ${last.cw}×${last.ch}px, so no file was produced). Detailed or noisy photos need more bytes: try the 50 KB or 100 KB tool, or crop the image first.`);
         },
       };
     },

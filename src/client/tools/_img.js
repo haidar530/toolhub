@@ -70,7 +70,7 @@ export function imageTool(root, cfg) {
       catch (e) { errs.push(e.message); }
     }
     if (errs.length) msg.set('err', errs.join(' '));
-    controls.hidden = !items.length; if (cfg.onLoad) cfg.onLoad(items, api);
+    controls.hidden = !items.length; if (cfg.onLoad) cfg.onLoad(items, api); spec.onLoad?.(items, api);
     await runAll();
   }
 
