@@ -5,7 +5,7 @@ import { searchQuality, fitInside } from '../../engines/image-processing/geometr
 const suffix = (mime) => EXT[mime];
 /** Compress to a quality level (free) or to a size target (fixed). */
 export function compressTool(root, { targetBytes = 0, label = '' } = {}) {
-  return imageTool(root, {
+  return imageTool(root, { slide: false,
     multiple: true, maxFiles: 30, zipName: 'compressed-images',
     setup(api) {
       const fmt = selectEl([['image/jpeg', 'JPEG (smallest for photos)'], ['image/webp', 'WebP (smaller, newer format)']], 'image/jpeg');

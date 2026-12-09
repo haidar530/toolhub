@@ -2,7 +2,7 @@ import { h, field, selectEl } from '../ui.js';
 import { imageTool, makeCanvas, canvasBlob } from './_img.js';
 import { buildIco } from '../../engines/image-processing/ico.js';
 const SIZES = [16, 24, 32, 48, 64, 128, 256];
-export default (root) => imageTool(root, {
+export default (root) => imageTool(root, { compare: false,
   accept: 'image/png,.png,image/*', title: 'Drop a PNG here or click to choose', hint: 'Square images work best · PNG, JPG or WebP also accepted', zipName: 'icons', showSaving: false,
   setup(api) {
     const boxes = SIZES.map((s) => { const c = h('input', { type: 'checkbox', checked: [16, 32, 48, 256].includes(s) }); c.addEventListener('input', api.rerun); return [s, c]; });

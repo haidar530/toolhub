@@ -2,7 +2,7 @@ import { h, field, selectEl, numberInput, seg } from '../ui.js';
 import { imageTool, drawTo, canvasBlob, pickFormat, FORMAT_OPTIONS } from './_img.js';
 import { resolveSize } from '../../engines/image-processing/geometry.js';
 export function resizeTool(root, { multiple = false } = {}) {
-  return imageTool(root, {
+  return imageTool(root, { compare: false,
     multiple, maxFiles: 50, zipName: 'resized-images', showSaving: false,
     setup(api) {
       let mode = 'px'; const w = numberInput('', { min: 1, max: 20000, step: 1 }), hh = numberInput('', { min: 1, max: 20000, step: 1 }), pc = numberInput(50, { min: 1, max: 1000, step: 1 });

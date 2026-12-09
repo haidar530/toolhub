@@ -12,7 +12,8 @@ export default (root) => {
     else rows.push(row('Stored DPI', info.aspectOnly ? 'Only a pixel aspect ratio is stored (no DPI)' : 'Not stored in this file'));
     for (const d of [72, 150, 300]) rows.push(row(`Print size at ${d} DPI`, `${inch(info.width, d)} × ${inch(info.height, d)} in  (${cm(info.width, d)} × ${cm(info.height, d)} cm)`));
     const target = numberInput(300, { min: 1, max: 2400, step: 1 }); target.setAttribute('aria-label', 'New DPI value');
-    out.append(h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('tbody', {}, rows))),
+    if (out._u) URL.revokeObjectURL(out._u); out._u = URL.createObjectURL(file);
+    out.append(h('div', { class: 'checker', style: { display: 'grid', placeItems: 'center', border: '1px solid var(--border)', borderRadius: '12px', padding: '.4rem', marginBottom: '.75rem' } }, h('img', { src: out._u, alt: `Preview of ${file.name}`, style: { maxWidth: '100%', maxHeight: '260px', objectFit: 'contain' } })), h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('tbody', {}, rows))),
       h('p', { class: 'hint' }, 'DPI is only a label that tells printers how large to print the pixels. It does not change how sharp the image is on screen. The real quality of a print depends on the pixel size: more pixels allow a larger sharp print.'),
       h('div', { class: 'card' }, h('h2', { style: { fontSize: '1.05rem' } }, 'Change the DPI value'), h('div', { class: 'row', style: { alignItems: 'end' } }, field('New DPI', target), button('Download with new DPI', () => {
         const v = Math.round(Number(target.value)); if (!(v >= 1 && v <= 65535)) { msg.set('err', 'Enter a DPI between 1 and 65535.'); return; } msg.clear();

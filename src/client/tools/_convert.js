@@ -3,7 +3,7 @@ import { imageTool, drawTo, canvasBlob, EXT, MIME } from './_img.js';
 /** Format converter. to: 'jpg' | 'png' | 'webp' */
 export function convertTool(root, { to, from = [] }) {
   const mime = MIME[to], lossy = to !== 'png';
-  return imageTool(root, {
+  return imageTool(root, { compare: false,
     multiple: true, maxFiles: 50, zipName: `converted-to-${to}`, showSaving: false,
     accept: from.length ? from.map((f) => `.${f}`).join(',') + ',image/*' : 'image/*',
     setup(api) {

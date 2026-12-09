@@ -1,7 +1,7 @@
 import { h, field, selectEl, fmtBytes } from '../ui.js';
 import { imageTool, drawTo, canvasBlob } from './_img.js';
 import { isJpeg, isPng, inspectJpeg, inspectPng, stripJpeg, stripPng } from '../../engines/image-processing/meta.js';
-export default (root) => imageTool(root, {
+export default (root) => imageTool(root, { compare: false,
   multiple: true, zipName: 'clean-images', showSaving: false,
   setup(api) {
     const icc = h('input', { type: 'checkbox', checked: true }); icc.addEventListener('input', api.rerun);
