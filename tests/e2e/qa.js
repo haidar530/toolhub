@@ -35,4 +35,9 @@ await run('invoice: live preview, fixed + percent discount, tax, shipping, logo 
   const d = await saveDownload(p, () => root.getByRole('button', { name: 'Download PDF' }).click()); const t = await pdfText(d.buf); has(t, '$57.39'); has(t, '$59.97'); has(t, 'Widgets'); ok(await pageImages(d.buf, 1), 'renders with logo');
   await root.getByLabel('Quantity').first().fill('-1'); has(await text(p), 'must be 0 or more');
 });
+await run('ad revenue: visitors → sessions → page views, period and currency', 'ad-revenue-calculator', async (p, { root }) => {
+  await root.getByLabel('What traffic number do you have?').selectOption('vis'); await root.getByLabel('Traffic amount').fill('1000'); await root.getByLabel('Sessions per visitor').fill('1.5'); await root.getByLabel('Page views per session').fill('2'); await root.getByLabel('Currency').selectOption('EUR');
+  let t = await text(p); has(t, '3,000'); has(t, '€270.00'); has(t, '€9.00');
+  await root.getByLabel('That number is per').selectOption('month'); t = await text(p); has(t, '100'); has(t, '€9.00');
+});
 await finish();
