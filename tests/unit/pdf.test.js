@@ -25,7 +25,7 @@ describe('merge / split / extract / remove / rotate', () => {
 });
 describe('page numbers', () => {
   it('writes formatted numbers on the right pages, centred at the bottom', async () => {
-    const out = await E.addPageNumbers(await make(3), { format: 'Page {n} of {total}', start: 5, pages: [1, 2], sequential: true }); const t = await pagesText(out); expect(t[0]).not.toContain('Page 5'); expect(t[1]).toContain('Page 5 of 3'); expect(t[2]).toContain('Page 6 of 3'); const phys = await E.addPageNumbers(await make(3), { pages: [1, 2], format: 'p{n}' }); const pt = await pagesText(phys); expect(pt[1]).toContain('p2'); expect(pt[2]).toContain('p3'); expect(pt[0]).not.toContain('p1');
+    const out = await E.addPageNumbers(await make(3), { format: 'Page {n} of {total}', start: 5, pages: [1, 2], sequential: true }); const t = await pagesText(out); expect(t[0]).not.toContain('Page 5'); expect(t[1]).toContain('Page 5 of 6'); expect(t[2]).toContain('Page 6 of 6'); const phys = await E.addPageNumbers(await make(3), { pages: [1, 2], format: 'p{n}' }); const pt = await pagesText(phys); expect(pt[1]).toContain('p2'); expect(pt[2]).toContain('p3'); expect(pt[0]).not.toContain('p1');
     const doc = await open(out); const items = (await (await doc.getPage(2)).getTextContent()).items; const num = items.find((i) => i.str.startsWith('Page 5')); const cx = num.transform[4] + num.width / 2; expect(Math.abs(cx - 150)).toBeLessThan(2); expect(num.transform[5]).toBeLessThan(40);
   });
   it('maps visual positions on rotated pages', () => { expect(E.visualToPage(10, 20, 300, 400, 0)).toEqual({ x: 10, y: 20, angle: 0 }); expect(E.visualToPage(10, 20, 300, 400, 90)).toEqual({ x: 280, y: 10, angle: -90 }); expect(E.visualToPage(10, 20, 300, 400, 180)).toEqual({ x: 290, y: 380, angle: 180 }); expect(E.visualToPage(10, 20, 300, 400, 270)).toEqual({ x: 20, y: 390, angle: 90 }); });
@@ -70,5 +70,23 @@ describe('pdf → word style extraction', () => {
   it('detects repeated header/footer lines and page numbers', () => {
     const page = (n) => ({ h: 792, lines: [{ y: 770, h: 9, x0: 72, x1: 200, runs: [{ text: 'ACME Corp', size: 9 }], text: 'ACME Corp' }, { y: 400, h: 11, x0: 72, x1: 300, runs: [{ text: `Body ${n}`, size: 11 }], text: `Body ${n}` }, { y: 30, h: 9, x0: 300, x1: 310, runs: [{ text: String(n), size: 9 }], text: String(n) }] });
     const r = stripRunning([page(1), page(2), page(3)]); expect(r.header[0].text).toBe('ACME Corp'); expect(r.pageNumber).toBe(true); expect(r.pages.map((p) => p.map((l) => l.text))).toEqual([['Body 1'], ['Body 2'], ['Body 3']]);
+  });
+});
+
+describe('page number range', () => {
+  const run = async (n, from, to, startNo) => { const r = E.resolveNumbering({ from, to, start: startNo, pageCount: n }); const out = await E.addPageNumbers(await make(n, 'P'), { start: r.start, pages: r.idx, sequential: true, total: r.last }); return (await pagesText(out)).map((t, i) => t.replace(/P \d+ body/, '').trim() || null); };
+  it('example: 10 pages, start page 3, number 1 → pages 1-2 untouched, p3=1, p4=2, p10=8', async () => { const t = await run(10, 3, 10, 1); expect(t[0]).toBeNull(); expect(t[1]).toBeNull(); expect(t[2]).toBe('1'); expect(t[3]).toBe('2'); expect(t[9]).toBe('8'); });
+  it('custom start number and end page', async () => { const t = await run(10, 2, 6, 10); expect(t.map((x) => x)).toEqual([null, '10', '11', '12', '13', '14', null, null, null, null]); });
+  it('single page, start number 0, and whole document', async () => { expect((await run(4, 4, 4, 0))).toEqual([null, null, null, '0']); expect(await run(3, 1, 3, 1)).toEqual(['1', '2', '3']); });
+  it('{total} is the last number shown', async () => { const r = E.resolveNumbering({ from: 3, to: 10, start: 1, pageCount: 10 }); const out = await E.addPageNumbers(await make(10, 'P'), { format: '{n} of {total}', start: 1, pages: r.idx, sequential: true, total: r.last }); expect((await pagesText(out))[9]).toContain('8 of 8'); });
+  it('validates ranges and numbers', () => {
+    const v = (o) => () => E.resolveNumbering({ from: 1, to: 10, start: 1, pageCount: 10, ...o });
+    expect(v({ from: 0 })).toThrow(/between 1 and 10/); expect(v({ from: 11 })).toThrow(/Start page/); expect(v({ to: 11 })).toThrow(/End page/); expect(v({ from: 5, to: 4 })).toThrow(/before the start/); expect(v({ from: '' })).toThrow(/whole number/); expect(v({ from: '2.5' })).toThrow(/whole number/); expect(v({ start: -1 })).toThrow(/between 0/); expect(v({ start: 'abc' })).toThrow(/whole number/); expect(v({ start: 1e7 })).toThrow(/999999/); expect(v({})).not.toThrow();
+  });
+  it('preview uses the same drawing as the download', async () => {
+    const src = await make(5, 'P'), r = E.resolveNumbering({ from: 2, to: 4, start: 7, pageCount: 5 }), opts = { format: 'Page {n}', position: 'top-right', size: 14 };
+    const full = await E.addPageNumbers(src, { ...opts, start: r.start, pages: r.idx, sequential: true, total: r.last }), pv = await E.previewNumberedPage(src, 2, opts, r), prevOff = await E.previewNumberedPage(src, 0, opts, r);
+    const items = async (b, pn) => (await (await (await open(b)).getPage(pn)).getTextContent()).items.filter((i) => i.str.startsWith('Page ')).map((i) => [i.str, Math.round(i.transform[4]), Math.round(i.transform[5])]);
+    expect(pv.label).toBe(8); expect(await items(pv.bytes, 1)).toEqual(await items(full, 3)); expect(prevOff.label).toBeNull(); expect(await items(prevOff.bytes, 1)).toEqual([]);
   });
 });
