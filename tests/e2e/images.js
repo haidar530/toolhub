@@ -101,7 +101,7 @@ for (const [slug, inType, outType, outSig, outName] of [['jpg-to-png', 'image/jp
 await run('transparent PNG gets the chosen background in JPG', 'png-to-jpg', async (p, { root }) => {
   await put(p, await mk(p, { w: 100, h: 100, kind: 'redsquare', type: 'image/png', alpha: true }), 't.png', 'image/png'); await settle(p); has(await rowText(root), 'Transparent areas were filled with #FFFFFF');
   let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/jpeg', [[2, 2], [50, 50]]); expectPx(pr.px[0], [255, 255, 255, 255], 'white default'); expectPx(pr.px[1], [255, 0, 0, 255], 'red kept');
-  await root.getByLabel('Background colour').fill('#00ff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/jpeg', [[2, 2]]); expectPx(pr.px[0], [0, 255, 0, 255], 'green background');
+  await root.getByLabel('Background colour', { exact: true }).fill('#00ff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/jpeg', [[2, 2]]); expectPx(pr.px[0], [0, 255, 0, 255], 'green background');
 });
 await run('PNG → WebP keeps transparency', 'png-to-webp', async (p, { root }) => { await put(p, await mk(p, { w: 100, h: 100, kind: 'redsquare', type: 'image/png', alpha: true }), 't.png', 'image/png'); await settle(p); const d = await dl(p, root); const pr = await probe(p, d.buf, 'image/webp', [[2, 2], [50, 50]]); eq(pr.px[0][3], 0); eq(pr.px[1][3], 255); });
 
@@ -117,7 +117,7 @@ await run('renders at scale; strips scripts; reports bad files', 'svg-to-png', a
 });
 await run('transparent by default, solid background optional', 'svg-to-png', async (p, { root }) => {
   await put(p, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="5" fill="#000"/></svg>'), 's.svg', 'image/svg+xml'); await settle(p); let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[1, 1]]); eq(pr.px[0][3], 0);
-  await root.getByLabel('Solid background').check(); await root.getByLabel('Background colour').fill('#ffff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[1, 1]]); expectPx(pr.px[0], [255, 255, 0, 255], 'yellow');
+  await root.getByLabel('Solid background').check(); await root.getByLabel('Background colour', { exact: true }).fill('#ffff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[1, 1]]); expectPx(pr.px[0], [255, 255, 0, 255], 'yellow');
 });
 
 // ---- upscale / blur / background
@@ -132,11 +132,11 @@ await run('region blur changes only the region', 'image-blur-tool', async (p, { 
 });
 await run('replace solid background; make transparent; fill transparency', 'image-background-color-changer', async (p, { root }) => {
   await put(p, await mk(p, { w: 100, h: 100, kind: 'redsquare', type: 'image/png' }), 'bg.png', 'image/png'); await settle(p);
-  await root.getByLabel('What to do').selectOption('replace'); await root.getByLabel('New background colour (colour picker)', { exact: true }).fill('#0000ff'); await settle(p); let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[2, 2], [50, 50]]); expectPx(pr.px[0], [0, 0, 255, 255], 'background now blue');
-  await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#00ff00'); await settle(p); d = await dl(p, root); const pr2 = await probe(p, d.buf, 'image/png', [[2, 2]]); expectPx(pr2.px[0], [0, 255, 0, 255], 'typed HEX recolours'); eq(await root.getByLabel('New background colour (colour picker)', { exact: true }).inputValue(), '#00ff00'); await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#00zz00'); has(await text(p), 'Enter a HEX colour'); await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#0000ff'); await settle(p); expectPx(pr.px[1], [255, 0, 0, 255], 'subject kept');
+  await root.getByLabel('What to do').selectOption('replace'); await root.getByLabel("New background colour (colour picker)", { exact: true }).fill('#0000ff'); await settle(p); let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[2, 2], [50, 50]]); expectPx(pr.px[0], [0, 0, 255, 255], 'background now blue');
+  await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#00ff00'); await settle(p); d = await dl(p, root); const pr2 = await probe(p, d.buf, 'image/png', [[2, 2]]); expectPx(pr2.px[0], [0, 255, 0, 255], 'typed HEX recolours'); eq(await root.getByLabel("New background colour (colour picker)", { exact: true }).inputValue(), '#00ff00'); await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#00zz00'); has(await text(p), 'Enter a HEX colour'); await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#0000ff'); await settle(p); expectPx(pr.px[1], [255, 0, 0, 255], 'subject kept');
   await root.getByLabel('What to do').selectOption('remove'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[2, 2], [50, 50]]); eq(pr.px[0][3], 0); eq(pr.px[1][3], 255);
   await root.getByLabel('What to do').selectOption('fill'); await settle(p); has(await rowText(root), 'nothing to fill');
-  await put(p, await mk(p, { w: 60, h: 60, kind: 'redsquare', type: 'image/png', alpha: true }), 'tp.png', 'image/png'); await root.getByLabel('New background colour (colour picker)', { exact: true }).fill('#00ff00'); await settle(p, 2); d = await dl(p, root, 1); pr = await probe(p, d.buf, 'image/png', [[1, 1], [30, 30]]); expectPx(pr.px[0], [0, 255, 0, 255], 'filled'); expectPx(pr.px[1], [255, 0, 0, 255], 'subject');
+  await put(p, await mk(p, { w: 60, h: 60, kind: 'redsquare', type: 'image/png', alpha: true }), 'tp.png', 'image/png'); await root.getByLabel("New background colour (colour picker)", { exact: true }).fill('#00ff00'); await settle(p, 2); d = await dl(p, root, 1); pr = await probe(p, d.buf, 'image/png', [[1, 1], [30, 30]]); expectPx(pr.px[0], [0, 255, 0, 255], 'filled'); expectPx(pr.px[1], [255, 0, 0, 255], 'subject');
 });
 
 // ---- metadata

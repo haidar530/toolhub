@@ -303,3 +303,4 @@ table.data th,table.data td{border-bottom:1px solid var(--border);padding:.5rem 
 .pv-parties{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0}.pv-parties small,.pv-notes small{display:block;color:#6b7280;font-weight:700}.pv-pre{white-space:pre-line;color:#374151}
 .pv-table{width:100%;border-collapse:collapse}.pv-table th{background:#f0f4fb;text-align:right;padding:.4rem;font-size:.8rem;color:#4b5563}.pv-table th:first-child,.pv-table td:first-child{text-align:left}.pv-table td{padding:.4rem;text-align:right;border-bottom:1px solid #e5e7eb;font-variant-numeric:tabular-nums}
 .pv-totals{margin:.75rem 0 0 auto;max-width:280px}.pv-tot{display:flex;justify-content:space-between;padding:.15rem 0}.pv-tot.b{font-weight:800;font-size:1.1rem;border-top:2px solid #111827;margin-top:.3rem;padding-top:.4rem}.pv-notes{margin-top:1rem}
+.colorpair-inline{display:inline-flex}

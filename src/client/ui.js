@@ -186,8 +186,23 @@ export function enhanceRange(r) {
   });
   void step;
 }
+// Colour inputs: every <input type="color"> gets an editable HEX box that stays in sync (typing an invalid HEX shows a message).
+const hexNorm = (t) => { let v = String(t).trim().replace(/^#/, ''); if (/^[0-9a-f]{3}$/i.test(v)) v = v.split('').map((c) => c + c).join(''); return /^[0-9a-f]{6}$/i.test(v) ? '#' + v.toLowerCase() : null; };
+export function enhanceColor(c) {
+  if (!c || c.dataset.enhanced || c.closest('.colorpair')) return; c.dataset.enhanced = '1';
+  const label = c.getAttribute('aria-label') || (c.closest('label')?.firstChild?.textContent || '').trim() || 'Colour';
+  const hex = h('input', { type: 'text', class: 'mono hex-box', value: c.value.toUpperCase(), maxlength: 7, spellcheck: 'false', autocomplete: 'off', 'aria-label': `${label} (HEX code)`, placeholder: '#RRGGBB' });
+  const msg = h('span', { class: 'slider-msg', role: 'status', hidden: true }, 'Enter a HEX colour such as #1A2B3C.');
+  const wrap = h('span', { class: 'colorpair colorpair-inline' }); c.replaceWith(wrap); wrap.append(h('span', { class: 'colorpair-line' }, c, hex), msg);
+  if (!c.getAttribute('aria-label')) c.setAttribute('aria-label', `${label} (colour picker)`);
+  Object.defineProperty(c, 'value', { configurable: true, get() { return nativeValue.get.call(this); }, set(v) { nativeValue.set.call(this, v); hex.value = String(nativeValue.get.call(this)).toUpperCase(); hex.removeAttribute('aria-invalid'); msg.hidden = true; } });
+  c.addEventListener('input', () => { hex.value = c.value.toUpperCase(); hex.removeAttribute('aria-invalid'); msg.hidden = true; });
+  hex.addEventListener('input', () => { const v = hexNorm(hex.value); if (!v) { hex.setAttribute('aria-invalid', 'true'); msg.hidden = false; return; } hex.removeAttribute('aria-invalid'); msg.hidden = true; if (v !== c.value) { nativeValue.set.call(c, v); c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true })); } });
+  hex.addEventListener('change', () => { hex.value = c.value.toUpperCase(); hex.removeAttribute('aria-invalid'); msg.hidden = true; });
+}
 export function enhanceRanges(root) {
-  root.querySelectorAll('input[type=range]:not([data-enhanced])').forEach(enhanceRange);
-  const mo = new MutationObserver((muts) => { for (const m of muts) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches?.('input[type=range]')) enhanceRange(n); n.querySelectorAll?.('input[type=range]:not([data-enhanced])').forEach(enhanceRange); } });
+  const all = (n) => { n.querySelectorAll?.('input[type=range]:not([data-enhanced])').forEach(enhanceRange); n.querySelectorAll?.('input[type=color]:not([data-enhanced])').forEach(enhanceColor); };
+  all(root);
+  const mo = new MutationObserver((muts) => { for (const m of muts) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches?.('input[type=range]')) enhanceRange(n); else if (n.matches?.('input[type=color]')) enhanceColor(n); all(n); } });
   mo.observe(root, { childList: true, subtree: true }); return mo;
 }
