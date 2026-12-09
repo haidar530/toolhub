@@ -131,9 +131,23 @@ await run('recompress mode shrinks embedded JPEGs and keeps text selectable', 'p
   const d = await dlRow(p, root); eq(d.name, 'photo-compressed.pdf'); ok(d.buf.length < big.length * 0.6, `shrunk ${big.length} → ${d.buf.length}`); has(await pdfText(d.buf), 'Keep this text selectable'); eq((await pdfInfo(d.buf)).count, 1); has(await text(p), 'recompressed'); has(await text(p), 'smaller');
   const imgs = await pageImages(d.buf, 1); ok(imgs, 'page still renders');
 });
+await run('pdf-to-word: two-column reading order and embedded pictures', 'pdf-to-word', async (p, { root }) => {
+  const { PDFDocument, StandardFonts } = await import('pdf-lib'); const d0 = await PDFDocument.create(), f = await d0.embedFont(StandardFonts.Helvetica), pg = d0.addPage([612, 792]);
+  for (let i = 0; i < 8; i++) { pg.drawText(`LEFT line ${i + 1} of the first column text`, { x: 40, y: 740 - i * 16, size: 11, font: f }); pg.drawText(`RIGHT line ${i + 1} of the second column text`, { x: 330, y: 740 - i * 16, size: 11, font: f }); }
+  pg.drawImage(await d0.embedPng(await mk(p, { w: 200, h: 120, kind: 'redsquare', type: 'image/png' })), { x: 40, y: 400, width: 200, height: 120 });
+  await upload(p, pdfFile(Buffer.from(await d0.save()), 'cols.pdf')); await waitRows(p, 1); await go(root, 'Convert to Word (.docx)'); await resultsReady(p); const d = await dlRow(p, root); const files = unzipSync(new Uint8Array(d.buf)); const xml = strFromU8(files['word/document.xml']);
+  ok(xml.indexOf('LEFT line 8') < xml.indexOf('RIGHT line 1'), 'left column is read completely before the right column'); ok(Object.keys(files).some((k) => k.startsWith('word/media/')), 'picture embedded'); has(await text(p), '1 picture included');
+});
 await run('text becomes a real docx; scans are refused', 'pdf-to-word', async (p, { root }) => {
   await upload(p, pdfFile(await makePdf(2, 'Section'), 'rep.pdf')); await waitRows(p, 1); await go(root, 'Convert to Word (.docx)'); await resultsReady(p); const d = await dlRow(p, root); eq(d.name, 'rep.docx'); eq(d.buf.slice(0, 2).toString(), 'PK'); const files = unzipSync(new Uint8Array(d.buf)); ok(files['word/document.xml'], 'has document.xml'); const xml = strFromU8(files['word/document.xml']); has(xml, 'Section 1 body'); has(xml, 'Section 2 body'); has(xml, 'w:pageBreakBefore');
   await upload(p, pdfFile(await imageOnlyPdf(await mk(p, { w: 40, h: 40, type: 'image/png', kind: 'flat' })), 'scan.pdf')); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('scan.pdf')); await root.getByRole('button', { name: 'Remove rep.pdf' }).click().catch(() => {}); await go(root, 'Convert to Word (.docx)'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('No text was found'));
+});
+await run('docx table, image and page break are carried into the PDF', 'word-to-pdf', async (p, { root }) => {
+  const { Table, TableRow, TableCell, ImageRun, PageBreak } = await import('docx'); const png = await mk(p, { w: 120, h: 80, kind: 'redsquare', type: 'image/png' });
+  const cell = (t) => new TableCell({ children: [new Paragraph(t)] });
+  const doc = new Document({ sections: [{ children: [new Paragraph({ text: 'Report', heading: HeadingLevel.HEADING_1 }), new Table({ rows: [new TableRow({ children: [cell('Item'), cell('Price')] }), new TableRow({ children: [cell('Widget'), cell('9.50')] })] }), new Paragraph({ children: [new ImageRun({ type: 'png', data: png, transformation: { width: 120, height: 80 } })] }), new Paragraph({ children: [new PageBreak(), new TextRun('Second page text')] })] }] });
+  await p.locator('#tool-root input[type=file]').setInputFiles({ name: 'rep.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(await Packer.toBuffer(doc)) }); await resultsReady(p); const d = await dlRow(p, root);
+  const pages = await pdfPageTexts(d.buf); eq(pages.length, 2); has(pages[0], 'Widget'); has(pages[0], '9.50'); has(pages[1], 'Second page text'); has(await text(p), '1 image included'); const im = await pageImages(d.buf, 1); ok(im, 'renders');
 });
 await run('docx text, headings and lists reach the PDF', 'word-to-pdf', async (p, { root }) => {
   const doc = new Document({ sections: [{ children: [new Paragraph({ text: 'Quarterly Plan', heading: HeadingLevel.HEADING_1 }), new Paragraph({ children: [new TextRun('Normal text with '), new TextRun({ text: 'bold words', bold: true }), new TextRun(' inside.')] }), new Paragraph({ text: 'First point', bullet: { level: 0 } }), new Paragraph({ text: 'Second point', bullet: { level: 0 } })] }] });
