@@ -13,7 +13,9 @@ Versions are the ones in `package-lock.json`. Verified from each package's `pack
 | jsQR | 1.4.0 | Apache-2.0 | QR scanning | |
 | JsBarcode | 3.12.3 | MIT | Barcode generation | |
 | docx | 9.16.2 | MIT | PDF to Word (.docx writer) | |
-| mammoth | 1.13.1 | BSD-2-Clause | Word to PDF (.docx reader) | |
+| @pdf-lib/fontkit | 1.1.1 | MIT | Embeds TrueType/OpenType fonts (subsetting, shaping) for Word to PDF | |
+| regenerator-runtime | 0.14.1 | MIT | Required by fontkit's Indic shaper | |
+| Bundled fonts (`public/fonts/`) | see `public/fonts/README.md` | SIL OFL 1.1 (Carlito, Caladea, Liberation, Noto Sans); Bitstream Vera licence (DejaVu) | Word to PDF text rendering | self-hosted, fetched on demand, 12 MB total |
 | tesseract.js | 7.0.0 | Apache-2.0 | OCR (Image to Text) | worker self-hosted |
 | tesseract.js-core | 7.0.0 | Apache-2.0 | OCR engine compiled to WebAssembly | self-hosted |
 | @tesseract.js-data/eng (`4.0.0_best_int`) | 1.0.0 | MIT (package); Tesseract English model is Apache-2.0 | English OCR model | self-hosted |

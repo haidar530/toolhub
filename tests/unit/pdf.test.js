@@ -56,17 +56,19 @@ describe('text extraction', () => {
 import { linesToBlocks } from '../../src/engines/pdf-processing/text.js';
 describe('blocks', () => { it('flags large short lines as headings', () => { const l = [{ y: 760, h: 24, text: 'Annual Report' }, { y: 700, h: 11, text: 'Body text starts here' }, { y: 686, h: 11, text: 'and continues.' }, { y: 640, h: 11, text: 'Second paragraph' }]; expect(linesToBlocks(l)).toEqual([{ text: 'Annual Report', heading: true, y: 760 }, { text: 'Body text starts here and continues.', heading: false, y: 700 }, { text: 'Second paragraph', heading: false, y: 640 }]); }); });
 
-import { JSDOM } from 'jsdom';
-import { htmlToBlocks, blocksToPdf } from '../../src/engines/pdf-processing/docx2pdf.js';
-describe('word → pdf layout', () => {
-  const dom = (html) => new JSDOM(`<body>${html}</body>`).window.document.body;
-  it('turns mammoth-style html into blocks', () => {
-    const { blocks, images } = htmlToBlocks(dom('<h1>Title</h1><p>Some <strong>bold</strong> and <em>italic</em> text<br>next</p><ul><li>One</li><li>Two<ul><li>Nested</li></ul></li></ul><ol><li>First</li></ol><table><tr><td>A</td><td>B</td></tr></table><p><img src="x"></p>'));
-    expect(blocks[0]).toMatchObject({ type: 'h1' }); expect(blocks[1].runs.some((r) => r.bold && r.text === 'bold')).toBe(true); expect(blocks[1].runs.some((r) => r.italic)).toBe(true);
-    expect(blocks.filter((b) => b.type === 'li').map((b) => [b.marker, b.depth])).toEqual([['•', 0], ['•', 0], ['•', 1], ['1.', 0]]); expect(blocks.find((b) => b.type === 'table').rows).toEqual([[{ text: 'A', bold: false }, { text: 'B', bold: false }]]); expect(blocks.some((b) => b.type === 'img')).toBe(true); expect(images).toBe(1);
+
+import { parseFontName, itemsToRichLines, richBlocks, stripRunning } from '../../src/engines/pdf-processing/text.js';
+describe('pdf → word style extraction', () => {
+  const item = (str, x, y, size, w) => ({ str, transform: [size, 0, 0, size, x, y], width: w ?? str.length * size * 0.5, height: size });
+  const info = (i) => (i.fontName === 'b' ? { family: 'Calibri', bold: true, italic: false } : { family: 'Cambria', bold: false, italic: false });
+  it('parses PDF font names', () => { expect(parseFontName('ABCDEF+Calibri-BoldItalic')).toEqual({ family: 'Calibri', bold: true, italic: true }); expect(parseFontName('TimesNewRomanPS-BoldMT')).toMatchObject({ bold: true, family: 'Times New Roman' }); expect(parseFontName('g_d0_f1').family).toBe(''); });
+  it('keeps run style, centres titles, indents and turns bullets into list paragraphs', () => {
+    const items = [{ ...item('Annual Report', 228, 740, 24), fontName: 'b' }, ...[0, 1, 2, 3].map((k) => ({ ...item(`Body line number ${k} of ordinary text here`, 72, 700 - k * 14, 11, 280), fontName: 'r' })), { ...item('•', 90, 600, 11, 5), fontName: 'r' }, { ...item('First point', 104, 600, 11, 60), fontName: 'r' }, { ...item('•', 90, 586, 11, 5), fontName: 'r' }, { ...item('Second point', 104, 586, 11, 70), fontName: 'r' }];
+    const blocks = richBlocks(itemsToRichLines(items, info), 612); expect(blocks[0]).toMatchObject({ text: 'Annual Report', heading: true, align: 'center', size: 24 }); expect(blocks[0].runs[0]).toMatchObject({ family: 'Calibri', bold: true });
+    expect(blocks[1].text).toBe('Body line number 0 of ordinary text here Body line number 1 of ordinary text here Body line number 2 of ordinary text here Body line number 3 of ordinary text here'); expect(blocks.filter((b) => b.bullet).map((b) => b.text)).toEqual(['First point', 'Second point']);
   });
-  it('lays out a multi-page document with all text present', async () => {
-    const html = '<h1>Report</h1>' + Array.from({ length: 80 }, (_, i) => `<p>Paragraph ${i} with <strong>some bold</strong> words that make the line long enough to wrap around the page width at least once or twice here.</p>`).join('') + '<ul><li>Bullet item</li></ul><p>你好</p>';
-    const { blocks } = htmlToBlocks(dom(html)), r = await blocksToPdf(blocks, { title: 'Report' }); expect(r.pages).toBeGreaterThan(2); expect(r.unsupported).toContain('你'); const t = (await pagesText(r.bytes)).join(' '); expect(t).toContain('Report'); expect(t).toContain('Paragraph 79'); expect(t).toContain('Bullet item');
+  it('detects repeated header/footer lines and page numbers', () => {
+    const page = (n) => ({ h: 792, lines: [{ y: 770, h: 9, x0: 72, x1: 200, runs: [{ text: 'ACME Corp', size: 9 }], text: 'ACME Corp' }, { y: 400, h: 11, x0: 72, x1: 300, runs: [{ text: `Body ${n}`, size: 11 }], text: `Body ${n}` }, { y: 30, h: 9, x0: 300, x1: 310, runs: [{ text: String(n), size: 9 }], text: String(n) }] });
+    const r = stripRunning([page(1), page(2), page(3)]); expect(r.header[0].text).toBe('ACME Corp'); expect(r.pageNumber).toBe(true); expect(r.pages.map((p) => p.map((l) => l.text))).toEqual([['Body 1'], ['Body 2'], ['Body 3']]);
   });
 });

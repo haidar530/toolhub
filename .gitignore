@@ -9,3 +9,4 @@ coverage/
 tests/e2e/output/
 .tmp/
 src/client/tool-map.generated.js
+.scratch/

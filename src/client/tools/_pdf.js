@@ -4,9 +4,9 @@ export async function pdfjs() {
   if (!lib) { lib = await import('pdfjs-dist'); lib.GlobalWorkerOptions.workerSrc = new URL('/assets/vendor/pdf.worker.min.mjs', location.origin).href; }
   return lib;
 }
-export async function openPdfJs(bytes) {
+export async function openPdfJs(bytes, { fontProps = false } = {}) {
   const { getDocument } = await pdfjs();
-  try { const task = getDocument({ data: bytes.slice(), isEvalSupported: false, enableXfa: false }), doc = await task.promise; doc.release = () => task.destroy(); doc.destroy = doc.release; return doc; }
+  try { const task = getDocument({ data: bytes.slice(), isEvalSupported: false, enableXfa: false, fontExtraProperties: fontProps }), doc = await task.promise; doc.release = () => task.destroy(); doc.destroy = doc.release; return doc; }
   catch (e) { if (e?.name === 'PasswordException') throw new Error('This PDF is password-protected. Remove the password first, then try again.'); throw new Error('This file could not be opened as a PDF. It may be damaged.'); }
 }
 const MAX_PIXELS = 36e6;
