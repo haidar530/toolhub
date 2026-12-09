@@ -40,4 +40,18 @@ await run('ad revenue: visitors → sessions → page views, period and currency
   let t = await text(p); has(t, '3,000'); has(t, '€270.00'); has(t, '€9.00');
   await root.getByLabel('That number is per').selectOption('month'); t = await text(p); has(t, '100'); has(t, '€9.00');
 });
+import { modulesFromRow, decodeEan } from './barcodeDecode.js';
+const scanBarcode = (p) => p.evaluate(async () => {
+  const svg = document.querySelector('#tool-root svg'), s = new XMLSerializer().serializeToString(svg), img = new Image(); img.src = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width * 3; c.height = img.height * 3; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  const row = g.getImageData(0, Math.floor(c.height * 0.3), c.width, 1).data, dark = []; for (let x = 0; x < c.width; x++) dark.push(row[x * 4] < 128); return dark;
+});
+await run('barcode: EAN-13, EAN-8 and UPC-A are decodable and carry correct check digits', 'barcode-generator', async (p, { root }) => {
+  const sel = root.locator('select').first(), inp = root.locator('input[type=text]').first();
+  await sel.selectOption('EAN13'); await inp.fill('590123412345'); has(await text(p), 'Check digit 7 added'); eq(decodeEan(modulesFromRow(await scanBarcode(p))), '5901234123457');
+  await inp.fill('5901234123450'); has(await text(p), 'should be 7'); 
+  await sel.selectOption('EAN8'); await inp.fill('9638507'); eq(decodeEan(modulesFromRow(await scanBarcode(p))), '96385074');
+  await sel.selectOption('UPC'); await inp.fill('01234567890'); eq(decodeEan(modulesFromRow(await scanBarcode(p))), '0012345678905'); // UPC-A is EAN-13 with a leading 0
+  await sel.selectOption('CODE39'); await inp.fill('abc'); has(await text(p), 'capital letters');
+});
 await finish();
