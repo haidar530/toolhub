@@ -54,7 +54,7 @@ describe('text extraction', () => {
 });
 
 import { linesToBlocks } from '../../src/engines/pdf-processing/text.js';
-describe('blocks', () => { it('flags large short lines as headings', () => { const l = [{ y: 760, h: 24, text: 'Annual Report' }, { y: 700, h: 11, text: 'Body text starts here' }, { y: 686, h: 11, text: 'and continues.' }, { y: 640, h: 11, text: 'Second paragraph' }]; expect(linesToBlocks(l)).toEqual([{ text: 'Annual Report', heading: true }, { text: 'Body text starts here and continues.', heading: false }, { text: 'Second paragraph', heading: false }]); }); });
+describe('blocks', () => { it('flags large short lines as headings', () => { const l = [{ y: 760, h: 24, text: 'Annual Report' }, { y: 700, h: 11, text: 'Body text starts here' }, { y: 686, h: 11, text: 'and continues.' }, { y: 640, h: 11, text: 'Second paragraph' }]; expect(linesToBlocks(l)).toEqual([{ text: 'Annual Report', heading: true, y: 760 }, { text: 'Body text starts here and continues.', heading: false, y: 700 }, { text: 'Second paragraph', heading: false, y: 640 }]); }); });
 
 import { JSDOM } from 'jsdom';
 import { htmlToBlocks, blocksToPdf } from '../../src/engines/pdf-processing/docx2pdf.js';
@@ -63,7 +63,7 @@ describe('word → pdf layout', () => {
   it('turns mammoth-style html into blocks', () => {
     const { blocks, images } = htmlToBlocks(dom('<h1>Title</h1><p>Some <strong>bold</strong> and <em>italic</em> text<br>next</p><ul><li>One</li><li>Two<ul><li>Nested</li></ul></li></ul><ol><li>First</li></ol><table><tr><td>A</td><td>B</td></tr></table><p><img src="x"></p>'));
     expect(blocks[0]).toMatchObject({ type: 'h1' }); expect(blocks[1].runs.some((r) => r.bold && r.text === 'bold')).toBe(true); expect(blocks[1].runs.some((r) => r.italic)).toBe(true);
-    expect(blocks.filter((b) => b.type === 'li').map((b) => [b.marker, b.depth])).toEqual([['•', 0], ['•', 0], ['•', 1], ['1.', 0]]); expect(blocks.find((b) => b.type === 'row').runs[0].text).toBe('A   |   B'); expect(images).toBe(1);
+    expect(blocks.filter((b) => b.type === 'li').map((b) => [b.marker, b.depth])).toEqual([['•', 0], ['•', 0], ['•', 1], ['1.', 0]]); expect(blocks.find((b) => b.type === 'table').rows).toEqual([[{ text: 'A', bold: false }, { text: 'B', bold: false }]]); expect(blocks.some((b) => b.type === 'img')).toBe(true); expect(images).toBe(1);
   });
   it('lays out a multi-page document with all text present', async () => {
     const html = '<h1>Report</h1>' + Array.from({ length: 80 }, (_, i) => `<p>Paragraph ${i} with <strong>some bold</strong> words that make the line long enough to wrap around the page width at least once or twice here.</p>`).join('') + '<ul><li>Bullet item</li></ul><p>你好</p>';

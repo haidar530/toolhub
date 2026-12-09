@@ -19,12 +19,12 @@ export default (root) => {
     ['4', '4'], ['5', '5'], ['6', '6'], ['*', '×', 'multiply'], ['-', '−', 'minus'],
     ['1', '1'], ['2', '2'], ['3', '3'], ['+', '+', 'plus'], ['.', '.', 'decimal point'],
     ['0', '0']];
-  const pad = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: '.35rem', margin: '1rem 0' } }, keys.map(([v, l, name]) => button(l, () => insert(v), 'btn-secondary btn-sm', { 'aria-label': name || l, style: 'padding:.35rem .1rem;min-width:0' })));
+  const pad = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: '.35rem', margin: '1rem 0' } }, keys.map(([v, l, name]) => button(l, () => insert(v), 'btn-secondary btn-sm', { 'aria-label': name ? `${l} (${name})` : l, style: 'padding:.35rem .1rem;min-width:0' })));
   const mode = seg([['deg', 'Degrees (DEG)'], ['rad', 'Radians (RAD)']], 'deg', (v) => { angle = v; modeNote.textContent = `Angle mode: ${v === 'deg' ? 'degrees' : 'radians'} – sin(90) = ${formatNumber(evaluate('sin(90)', { angle: v }))}`; }, 'Angle unit');
   const modeNote = h('span', { class: 'hint', 'aria-live': 'polite' }, 'Angle mode: degrees – sin(90) = 1');
   const del = () => { const s = input.selectionStart ?? input.value.length, e = input.selectionEnd ?? s; if (s !== e) input.setRangeText('', s, e, 'end'); else if (s > 0) input.setRangeText('', s - 1, s, 'end'); input.focus(); };
   root.append(h('div', { class: 'row', style: { alignItems: 'center', marginBottom: '.75rem' } }, mode, modeNote), input, h('div', { style: { margin: '.75rem 0' } }, h('span', { class: 'hint' }, 'Result'), result), msg, pad,
-    h('div', { class: 'actions' }, button('=', calc, 'btn-primary', { 'aria-label': 'Calculate' }), button('Delete', del, 'btn-secondary', { 'aria-label': 'Delete the character before the cursor' }), button('Clear', () => { input.value = ''; result.textContent = '0'; msg.clear(); input.focus(); }, 'btn-secondary', { 'aria-label': 'Clear the expression' }), copyButton(() => result.textContent)),
+    h('div', { class: 'actions' }, button('=', calc, 'btn-primary', { 'aria-label': '= calculate' }), button('Delete', del, 'btn-secondary', { 'aria-label': 'Delete the character before the cursor' }), button('Clear', () => { input.value = ''; result.textContent = '0'; msg.clear(); input.focus(); }, 'btn-secondary', { 'aria-label': 'Clear the expression' }), copyButton(() => result.textContent)),
     h('p', { class: 'hint' }, 'Type or tap. Supported: + − × ÷ ^ % (percent, or remainder when followed by a number), mod, n!, brackets, √16, sin 30, x², π, e and Ans. Implicit multiplication is allowed: 2(3+4), 2π. Note that 1/2π is read as (1/2)×π; write 1/(2π) for one over two pi.'),
     h('h2', { style: { fontSize: '1.05rem', marginTop: '1.25rem' } }, 'History'), histEl);
 };

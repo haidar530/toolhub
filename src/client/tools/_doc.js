@@ -39,7 +39,8 @@ export function docTool(root, kind) {
   function calc() {
     msg.clear(); totalsEl.replaceChildren();
     try {
-      const m = model(), tt = invoiceTotals(m);
+      const m = model(); if (!m.items.length) { preview.replaceChildren(h('p', { class: 'hint' }, 'Add at least one item with a description or price to see the preview.')); return; }
+      const tt = invoiceTotals(m);
       rows.forEach((r) => { const q = Number(r.qq.value) || 0, p = Number(r.pp.value) || 0; r.amt.textContent = money(q * p, m.currency); });
       renderPreview(m, tt); if (isInv && m.due && m.date && m.due < m.date) msg.set('warn', 'The due date is before the invoice date.');
     } catch (e) { msg.set('err', e.message); preview.replaceChildren(h('p', { class: 'hint' }, 'Fix the highlighted problem to see the preview.')); }
