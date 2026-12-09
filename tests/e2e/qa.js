@@ -54,4 +54,10 @@ await run('barcode: EAN-13, EAN-8 and UPC-A are decodable and carry correct chec
   await sel.selectOption('UPC'); await inp.fill('01234567890'); eq(decodeEan(modulesFromRow(await scanBarcode(p))), '0012345678905'); // UPC-A is EAN-13 with a leading 0
   await sel.selectOption('CODE39'); await inp.fill('abc'); has(await text(p), 'capital letters');
 });
+await run('typing test: custom text is used, typed back and scored; bad text is explained', 'typing-speed-test', async (p, { root }) => {
+  await root.getByLabel('Text', { exact: true }).selectOption('custom'); await root.getByLabel('Your own text to type').fill('too short'); await root.getByRole('button', { name: 'Use this text' }).click(); has(await text(p), 'at least 10 characters');
+  await root.getByLabel('Your own text to type').fill('Practice makes progress, “always”.\nKeep going.'); await root.getByRole('button', { name: 'Use this text' }).click(); has(await root.locator('.result-box').first().innerText(), 'Practice makes progress, "always". Keep going.');
+  await root.getByLabel('Type the text above here').click(); await root.getByLabel('Type the text above here').pressSequentially('Practice makes progress, "always". Keep going.'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('Result:')); has(await text(p), '100.0% accuracy');
+  await root.getByRole('button', { name: 'Restart' }).click(); await root.getByLabel('Type the text above here').pressSequentially('Prxctice'); has(await text(p), 'Accuracy');
+});
 await finish();
