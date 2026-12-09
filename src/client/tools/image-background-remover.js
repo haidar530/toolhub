@@ -22,11 +22,11 @@ export default (root) => imageTool(root, {
   multiple: true, maxFiles: 10, zipName: 'background-removed', showSaving: false, title: 'Drop photos here or click to choose',
   hint: 'JPG, PNG, WebP · works best with a clear main subject · processed on your device',
   setup(api) {
-    const edge = h('input', { type: 'range', min: 0, max: 100, value: 50, 'aria-label': 'Edge threshold' }), ev = h('output', {}, '50');
+    const edge = h('input', { type: 'range', min: 0, max: 100, value: 50, 'aria-label': 'Edge threshold', 'data-unit': '' });
     const soft = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Soft edges' });
-    edge.addEventListener('input', () => { ev.textContent = edge.value; api.rerun(); }); soft.addEventListener('input', api.rerun);
+    edge.addEventListener('input', () => { api.rerun(); }); soft.addEventListener('input', api.rerun);
     return {
-      nodes: [h('div', { class: 'row' }, field('Cut-out strength', h('div', { class: 'row', style: { alignItems: 'center' } }, edge, ev), 'Higher values cut more aggressively; lower values keep more of the soft edge (hair, fur).'), h('label', { class: 'check' }, soft, 'Soft edges')),
+      nodes: [h('div', { class: 'row' }, field('Cut-out strength', edge, 'Higher values cut more aggressively; lower values keep more of the soft edge (hair, fur).'), h('label', { class: 'check' }, soft, 'Soft edges')),
         h('p', { class: 'hint' }, 'The AI model runs in your browser. The first image downloads a model of about 5 MB from this site; after that it is cached by your browser.')],
       async run(ctx) {
         api.msg.set('info', 'Removing background…');

@@ -17,7 +17,7 @@ async function decodeSvg(file) {
   try { await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error(`${file.name} could not be rendered. It may use features browsers do not support in images.`)); img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
   return { bitmap: Object.assign(img, { svgW: w, svgH: hh, defaulted, close() {} }), kind: 'svg' };
 }
-export default (root) => imageTool(root, {
+export default (root) => imageTool(root, { compare: false,
   accept: '.svg,image/svg+xml', title: 'Drop an SVG file here or click to choose', hint: 'SVG vector files · rendered on your device', multiple: true, zipName: 'svg-png', showSaving: false, decode: decodeSvg,
   setup(api) {
     const mode = selectEl([['1', '1× (original size)'], ['2', '2×'], ['3', '3×'], ['4', '4×'], ['width', 'Custom width…']], '1'), cw = numberInput(1024, { min: 16, max: 8000, step: 1 }); cw.setAttribute('aria-label', 'Custom width in pixels');

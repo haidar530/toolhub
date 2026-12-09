@@ -7,7 +7,7 @@ export function pdfToImageTool(root, { type }) {
   return pdfTool(root, {
     engine: 'js', action: `Convert to ${type.toUpperCase()}`, zipName: `pages-${type}`,
     setup() {
-      const dpi = selectEl([['72', '72 DPI (small, screen preview)'], ['150', '150 DPI (good for screens and documents)'], ['200', '200 DPI'], ['300', '300 DPI (print quality)']], '150'), pages = h('input', { type: 'text', placeholder: 'All pages' }), q = h('input', { type: 'range', min: 50, max: 100, value: 90, 'aria-label': 'JPG quality' });
+      const dpi = selectEl([['72', '72 DPI (small, screen preview)'], ['150', '150 DPI (good for screens and documents)'], ['200', '200 DPI'], ['300', '300 DPI (print quality)']], '150'), pages = h('input', { type: 'text', placeholder: 'All pages' }), q = h('input', { type: 'range', min: 50, max: 100, value: 90, 'aria-label': 'JPG quality', 'data-unit': '%' });
       pages.setAttribute('aria-label', 'Pages to convert');
       return {
         nodes: [h('div', { class: 'row' }, field('Resolution', dpi), field('Pages (optional)', pages, 'Leave empty for all pages, or enter e.g. 1-3, 7.'), type === 'jpg' ? field('Quality', q) : null), h('p', { class: 'hint' }, 'Each page is drawn by your browser on a white background. Very large pages are scaled down automatically to avoid running out of memory.')],

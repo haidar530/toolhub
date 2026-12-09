@@ -31,8 +31,20 @@ export function formatJson(text, { indent = 2, sortKeys = false } = {}) {
   return { ok: true, text: JSON.stringify(val, null, indent === 'tab' ? '\t' : indent) };
 }
 export function minifyJson(text) { const r = parseJson(text); return r.ok ? { ok: true, text: JSON.stringify(r.value) } : r; }
+/**
+ * Describes a parsed JSON value.
+ *  - keys: every property NAME of every object at any depth (array positions are not keys; a key repeated in different objects counts each time)
+ *  - topLevel: number of keys (object) or items (array) at the top level
+ *  - objects / arrays: how many containers of each kind exist (the top-level value included)
+ *  - depth: nesting depth of containers; the top-level container is 1, a scalar is 0
+ */
 export function describeJson(v) {
-  const t = Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v; let keys = 0, depth = 0;
-  (function walk(x, d) { if (x && typeof x === 'object') { depth = Math.max(depth, d); for (const k of Object.keys(x)) { keys++; walk(x[k], d + 1); } } })(v, 1);
-  return { type: t, size: Array.isArray(v) ? v.length : t === 'object' ? Object.keys(v).length : 0, totalKeys: keys, depth };
+  const type = Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
+  let keys = 0, objects = 0, arrays = 0, depth = 0;
+  (function walk(x, d) {
+    if (Array.isArray(x)) { arrays++; depth = Math.max(depth, d); for (const it of x) walk(it, d + 1); }
+    else if (x && typeof x === 'object') { objects++; depth = Math.max(depth, d); for (const k of Object.keys(x)) { keys++; walk(x[k], d + 1); } }
+  })(v, 1);
+  const topLevel = Array.isArray(v) ? v.length : type === 'object' ? Object.keys(v).length : 0;
+  return { type, topLevel, size: topLevel, keys, totalKeys: keys, objects, arrays, depth };
 }

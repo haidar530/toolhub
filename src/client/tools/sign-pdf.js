@@ -16,7 +16,7 @@ export default (root) => {
   stage.append(cv, ov);
   const pageIn = numberInput(1, { min: 1, step: 1 }); pageIn.setAttribute('aria-label', 'Page to preview'); const pageInfo = h('span', { class: 'hint' });
   const apply = selectEl([['current', 'This page only'], ['all', 'Every page'], ['last', 'Last page only'], ['first', 'First page only']], 'current'); apply.setAttribute('aria-label', 'Apply signature to');
-  const sizeIn = h('input', { type: 'range', min: 5, max: 70, value: 25, 'aria-label': 'Signature width' }); sizeIn.addEventListener('input', () => { place.w = Number(sizeIn.value) / 100; layoutOverlay(); });
+  const sizeIn = h('input', { type: 'range', min: 5, max: 70, value: 25, 'aria-label': 'Signature width', 'data-unit': '% of page width' }); sizeIn.addEventListener('input', () => { place.w = Number(sizeIn.value) / 100; layoutOverlay(); });
   async function showPage() {
     const { renderPage } = await import('./_pdf.js'), maxW = Math.min(stage.parentElement.clientWidth || 700, 760), probe = await doc.getPage(pageNo), vp = probe.getViewport({ scale: 1 }), scale = Math.min(1.6, maxW / vp.width);
     const { canvas } = await renderPage(doc, pageNo, scale); cv.width = canvas.width; cv.height = canvas.height; cv.getContext('2d').drawImage(canvas, 0, 0); cv.style.width = `${canvas.width}px`; cv.style.height = `${canvas.height}px`; stage.style.width = `${canvas.width}px`; stage.style.height = `${canvas.height}px`; pageInfo.textContent = `Page ${pageNo} of ${total}`; layoutOverlay();

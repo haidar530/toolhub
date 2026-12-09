@@ -2,11 +2,11 @@ import { h, field, selectEl, numberInput, seg } from '../ui.js';
 import { imageTool, drawTo, canvasBlob, pickFormat, FORMAT_OPTIONS } from './_img.js';
 import { resolveSize } from '../../engines/image-processing/geometry.js';
 export function resizeTool(root, { multiple = false } = {}) {
-  return imageTool(root, {
+  return imageTool(root, { compare: false,
     multiple, maxFiles: 50, zipName: 'resized-images', showSaving: false,
     setup(api) {
       let mode = 'px'; const w = numberInput('', { min: 1, max: 20000, step: 1 }), hh = numberInput('', { min: 1, max: 20000, step: 1 }), pc = numberInput(50, { min: 1, max: 1000, step: 1 });
-      const lock = h('input', { type: 'checkbox', checked: true }), fmt = selectEl(FORMAT_OPTIONS, 'same'), q = h('input', { type: 'range', min: 40, max: 100, value: 90, 'aria-label': 'Quality' });
+      const lock = h('input', { type: 'checkbox', checked: true }), fmt = selectEl(FORMAT_OPTIONS, 'same'), q = h('input', { type: 'range', min: 40, max: 100, value: 90, 'aria-label': 'Quality', 'data-unit': '%' });
       w.setAttribute('aria-label', 'Width in pixels'); hh.setAttribute('aria-label', 'Height in pixels'); pc.setAttribute('aria-label', 'Percent of original size');
       const pxRow = h('div', { class: 'row' }, field('Width (px)', w), field('Height (px)', hh)), pcRow = h('div', { class: 'row', hidden: true }, field('Scale (%)', pc));
       const m = seg([['px', 'By pixels'], ['percent', 'By percent']], 'px', (v) => { mode = v; pxRow.hidden = v !== 'px'; pcRow.hidden = v === 'px'; api.rerun(); }, 'Resize mode');

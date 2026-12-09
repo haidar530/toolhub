@@ -15,7 +15,7 @@ const text = (p) => p.locator('#tool-root').innerText();
 await run('quality slider reduces size; max width resizes', 'image-compressor', async (p, { root }) => {
   const src = await mk(p, { w: 1200, h: 900, kind: 'noise', q: 0.98 }); await put(p, src, 'big.jpg', 'image/jpeg'); await settle(p);
   const a = await dl(p, root); ok(a.buf.length < src.length * 0.9, `smaller ${a.buf.length} < ${src.length}`); eq(a.name, 'big-compressed.jpg'); has(await rowText(root), 'smaller');
-  await root.getByLabel('Quality').fill('20'); await settle(p); const b = await dl(p, root); ok(b.buf.length < a.buf.length, 'lower quality is smaller');
+  await root.getByLabel('Quality', { exact: true }).fill('20'); await settle(p); const b = await dl(p, root); ok(b.buf.length < a.buf.length, 'lower quality is smaller');
   await root.getByLabel('Maximum width in pixels').fill('600'); await settle(p); const c = await dl(p, root); const pr = await probe(p, c.buf, 'image/jpeg'); eq(pr.width, 600); eq(pr.height, 450);
   await root.getByLabel('Output format').selectOption('image/webp'); await settle(p); const d = await dl(p, root); eq(d.buf.slice(0, 4).toString(), 'RIFF'); eq(d.buf.slice(8, 12).toString(), 'WEBP');
 });
@@ -101,7 +101,7 @@ for (const [slug, inType, outType, outSig, outName] of [['jpg-to-png', 'image/jp
 await run('transparent PNG gets the chosen background in JPG', 'png-to-jpg', async (p, { root }) => {
   await put(p, await mk(p, { w: 100, h: 100, kind: 'redsquare', type: 'image/png', alpha: true }), 't.png', 'image/png'); await settle(p); has(await rowText(root), 'Transparent areas were filled with #FFFFFF');
   let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/jpeg', [[2, 2], [50, 50]]); expectPx(pr.px[0], [255, 255, 255, 255], 'white default'); expectPx(pr.px[1], [255, 0, 0, 255], 'red kept');
-  await root.getByLabel('Background colour').fill('#00ff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/jpeg', [[2, 2]]); expectPx(pr.px[0], [0, 255, 0, 255], 'green background');
+  await root.getByLabel('Background colour', { exact: true }).fill('#00ff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/jpeg', [[2, 2]]); expectPx(pr.px[0], [0, 255, 0, 255], 'green background');
 });
 await run('PNG → WebP keeps transparency', 'png-to-webp', async (p, { root }) => { await put(p, await mk(p, { w: 100, h: 100, kind: 'redsquare', type: 'image/png', alpha: true }), 't.png', 'image/png'); await settle(p); const d = await dl(p, root); const pr = await probe(p, d.buf, 'image/webp', [[2, 2], [50, 50]]); eq(pr.px[0][3], 0); eq(pr.px[1][3], 255); });
 
@@ -117,7 +117,7 @@ await run('renders at scale; strips scripts; reports bad files', 'svg-to-png', a
 });
 await run('transparent by default, solid background optional', 'svg-to-png', async (p, { root }) => {
   await put(p, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="5" fill="#000"/></svg>'), 's.svg', 'image/svg+xml'); await settle(p); let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[1, 1]]); eq(pr.px[0][3], 0);
-  await root.getByLabel('Solid background').check(); await root.getByLabel('Background colour').fill('#ffff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[1, 1]]); expectPx(pr.px[0], [255, 255, 0, 255], 'yellow');
+  await root.getByLabel('Solid background').check(); await root.getByLabel('Background colour', { exact: true }).fill('#ffff00'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[1, 1]]); expectPx(pr.px[0], [255, 255, 0, 255], 'yellow');
 });
 
 // ---- upscale / blur / background
@@ -126,16 +126,17 @@ await run('2× upscaling doubles size; huge result refused', 'image-upscaler', a
   await p.locator('#tool-root input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: await mk(p, { w: 4500, h: 4500, kind: 'flat', type: 'image/png' }) }); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('too large for a browser'), null, { timeout: 40000 });
 });
 await run('region blur changes only the region', 'image-blur-tool', async (p, { root }) => {
-  await put(p, await mk(p, { w: 200, h: 100, kind: 'halves', type: 'image/png' }), 'b.png', 'image/png'); await settle(p); await root.getByLabel('Area').selectOption('region'); await root.getByLabel('Region left in percent').fill('40'); await root.getByLabel('Region top in percent').fill('0'); await root.getByLabel('Region width in percent').fill('20'); await root.getByLabel('Region height in percent').fill('100'); await root.getByLabel('Strength').fill('20'); await settle(p);
+  await put(p, await mk(p, { w: 200, h: 100, kind: 'halves', type: 'image/png' }), 'b.png', 'image/png'); await settle(p); await root.getByLabel('Area', { exact: true }).selectOption('region'); await root.getByLabel('Region left in percent').fill('40'); await root.getByLabel('Region top in percent').fill('0'); await root.getByLabel('Region width in percent').fill('20'); await root.getByLabel('Region height in percent').fill('100'); await root.getByLabel('Strength', { exact: true }).fill('20'); await settle(p);
   let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[10, 50], [190, 50], [99, 50], [105, 50]]); expectPx(pr.px[0], [255, 0, 0, 255], 'outside left untouched'); expectPx(pr.px[1], [0, 0, 255, 255], 'outside right untouched'); ok(pr.px[2][0] > 20 && pr.px[2][0] < 235, 'blurred boundary ' + pr.px[2]); ok(pr.px[2][2] > 20 && pr.px[3][2] > 20, 'blue bleeds in');
   await root.getByLabel('Effect').selectOption('pixelate'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[10, 50]]); expectPx(pr.px[0], [255, 0, 0, 255], 'still untouched outside');
 });
 await run('replace solid background; make transparent; fill transparency', 'image-background-color-changer', async (p, { root }) => {
   await put(p, await mk(p, { w: 100, h: 100, kind: 'redsquare', type: 'image/png' }), 'bg.png', 'image/png'); await settle(p);
-  await root.getByLabel('What to do').selectOption('replace'); await root.getByLabel('New background colour').fill('#0000ff'); await settle(p); let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[2, 2], [50, 50]]); expectPx(pr.px[0], [0, 0, 255, 255], 'background now blue'); expectPx(pr.px[1], [255, 0, 0, 255], 'subject kept');
+  await root.getByLabel('What to do').selectOption('replace'); await root.getByLabel("New background colour (colour picker)", { exact: true }).fill('#0000ff'); await settle(p); let d = await dl(p, root); let pr = await probe(p, d.buf, 'image/png', [[2, 2], [50, 50]]); expectPx(pr.px[0], [0, 0, 255, 255], 'background now blue');
+  await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#00ff00'); await settle(p); d = await dl(p, root); const pr2 = await probe(p, d.buf, 'image/png', [[2, 2]]); expectPx(pr2.px[0], [0, 255, 0, 255], 'typed HEX recolours'); eq(await root.getByLabel("New background colour (colour picker)", { exact: true }).inputValue(), '#00ff00'); await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#00zz00'); has(await text(p), 'Enter a HEX colour'); await root.getByLabel('New background colour (HEX code)', { exact: true }).fill('#0000ff'); await settle(p); expectPx(pr.px[1], [255, 0, 0, 255], 'subject kept');
   await root.getByLabel('What to do').selectOption('remove'); await settle(p); d = await dl(p, root); pr = await probe(p, d.buf, 'image/png', [[2, 2], [50, 50]]); eq(pr.px[0][3], 0); eq(pr.px[1][3], 255);
-  await root.getByLabel('What to do').selectOption('fill'); await settle(p); has(await rowText(root), 'no transparent areas');
-  await put(p, await mk(p, { w: 60, h: 60, kind: 'redsquare', type: 'image/png', alpha: true }), 'tp.png', 'image/png'); await root.getByLabel('New background colour').fill('#00ff00'); await settle(p, 2); d = await dl(p, root, 1); pr = await probe(p, d.buf, 'image/png', [[1, 1], [30, 30]]); expectPx(pr.px[0], [0, 255, 0, 255], 'filled'); expectPx(pr.px[1], [255, 0, 0, 255], 'subject');
+  await root.getByLabel('What to do').selectOption('fill'); await settle(p); has(await rowText(root), 'nothing to fill');
+  await put(p, await mk(p, { w: 60, h: 60, kind: 'redsquare', type: 'image/png', alpha: true }), 'tp.png', 'image/png'); await root.getByLabel("New background colour (colour picker)", { exact: true }).fill('#00ff00'); await settle(p, 2); d = await dl(p, root, 1); pr = await probe(p, d.buf, 'image/png', [[1, 1], [30, 30]]); expectPx(pr.px[0], [0, 255, 0, 255], 'filled'); expectPx(pr.px[1], [255, 0, 0, 255], 'subject');
 });
 
 // ---- metadata

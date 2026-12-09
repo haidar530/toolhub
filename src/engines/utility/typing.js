@@ -13,3 +13,11 @@ export function score(target, typed, seconds) {
   const minutes = seconds / 60;
   return { grossWpm: minutes > 0 ? typed.length / 5 / minutes : 0, netWpm: minutes > 0 ? Math.max(0, correct / 5 / minutes) : 0, accuracy: typed.length ? (correct / typed.length) * 100 : 100, correct, errors, typedChars: typed.length };
 }
+
+/** Prepare user-supplied practice text: one line, straight quotes/dashes (typeable on a normal keyboard). Throws a friendly error if unusable. */
+export function prepareCustomText(raw, { min = 10, max = 3000 } = {}) {
+  const t = String(raw ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+  if (t.length < min) throw new Error(`Enter at least ${min} characters of text to type.`);
+  if (t.length > max) throw new Error(`That text is ${t.length.toLocaleString('en-US')} characters. Please keep it under ${max.toLocaleString('en-US')}.`);
+  return t;
+}
