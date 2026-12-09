@@ -20,7 +20,6 @@ export function demoFigure(slug) {
   return `<h2>See an example</h2><div class="ba">${fig(d.before, d.beforeAlt, 'Before')}${fig(d.after, d.afterAlt, 'After')}</div>${sizes}<p class="hint">${esc(d.note)} Results on your own files will differ.</p>`;
 }
 const itemList = (name, url, list) => ({ '@context': 'https://schema.org', '@type': 'CollectionPage', name, url: abs(url), mainEntity: { '@type': 'ItemList', numberOfItems: list.length, itemListElement: list.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name, url: abs(t.url) })) } });
-const mailLink = (html) => html.split(esc(site.contactEmail)).join(`<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>`);
 const paras = (a) => (a || []).map((p) => `<p>${esc(p)}</p>`).join('');
 
 export function homeFaqs() {
@@ -175,10 +174,17 @@ ${more.length ? `<h2 id="more-articles">More articles</h2><div class="grid grid-
   return page({ title: a.seoTitle || a.title, description: a.description, path: url, body, assets, ld, current: '/blog/', ogType: 'article', noindex: a.hidden || a.noindex, canonical: a.canonical || undefined, extraHead, og: { ...(a.image ? { image: a.image, imageAlt: a.imageAlt, ...(a.imageW === 1200 && a.imageH === 630 ? {} : { noSize: true }) } : {}), pinImage: a.image || '/images/pin-default.png' } });
 }
 
+// Legal/info pages: text is escaped first; [label](/internal-path/) and [label](mailto:...) become links; the plain contact email becomes a mailto link.
+const rich = (t) => esc(t).replace(/\[([^\]]+)\]\((\/[^)\s]*|mailto:[^)\s]*)\)/g, (_, label, url) => `<a href="${url}">${label}</a>`);
+const richMail = (html) => html.replace(new RegExp(`(?<![:>\\w@.-])${esc(site.contactEmail).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'), `<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>`);
+const richParas = (a) => (a || []).map((t) => `<p>${richMail(rich(t))}</p>`).join('');
+const richList = (a) => (a?.length ? `<ul>${a.map((t) => `<li>${richMail(rich(t))}</li>`).join('')}</ul>` : '');
 export function legalPage(key, { assets }) {
   const p = legalPages[key];
   const bc = breadcrumbs([{ name: 'Home', url: '/' }, { name: p.title, url: `/${key}/` }]);
-  const body = `<div class="container">${bc.html}<div class="page-head"><h1>${esc(p.title)}</h1>${p.draft ? `<p class="status warn">${icon('triangle-alert')}<span><strong>Draft for owner review.</strong> This text was prepared as a starting point and is not legal advice. Review it (ideally with a qualified professional) before launch. Last updated ${esc(site.legalLastUpdated)}.</span></p>` : ''}</div><div class="prose">${p.sections.map((s) => `<h2>${esc(s.h)}</h2>${mailLink(paras(s.p))}${s.ul ? mailLink(list(s.ul)) : ''}`).join('')}</div></div>`;
+  const upd = p.updated ? `<p class="muted"><strong>Last updated:</strong> <time datetime="${esc(p.updated)}">${esc(fmtDate(p.updated))}</time></p>` : '';
+  const draft = p.draft ? `<p class="status warn">${icon('triangle-alert')}<span><strong>Draft for owner review.</strong> This text was prepared as a starting point and is not legal advice. Review it (ideally with a qualified professional) before launch.</span></p>` : '';
+  const body = `<div class="container">${bc.html}<div class="page-head"><h1>${esc(p.title)}</h1>${p.intro ? `<p class="lead muted">${richMail(rich(p.intro))}</p>` : ''}${upd}${draft}</div><div class="prose">${p.sections.map((s) => `<h2>${esc(s.h)}</h2>${richParas(s.p)}${richList(s.ul)}${richParas(s.after)}`).join('')}</div></div>`;
   return page({ title: p.title, description: p.description, path: `/${key}/`, body, assets, ld: [bc.ld] });
 }
 
