@@ -55,6 +55,21 @@ export async function rotatePdf(bytes, { pages = null, by = 90 } = {}) {
   return doc.save();
 }
 
+/** Re-reads rotated output and checks every page: selected pages must equal old+by, others must be unchanged. Returns per-page { from, to }. */
+export async function verifyRotation(origBytes, newBytes, { pages = null, by = 90 } = {}) {
+  const a = await loadPdf(origBytes), b = await loadPdf(newBytes);
+  if (a.getPageCount() !== b.getPageCount()) throw new Error(`Verification failed: the output has ${b.getPageCount()} pages but the original has ${a.getPageCount()}.`);
+  const sel = new Set(pages || a.getPageIndices()), rows = [];
+  for (let i = 0; i < a.getPageCount(); i++) {
+    const from = ((a.getPage(i).getRotation().angle % 360) + 360) % 360, want = sel.has(i) ? (from + by) % 360 : from, got = ((b.getPage(i).getRotation().angle % 360) + 360) % 360;
+    if (got !== want) throw new Error(`Verification failed on page ${i + 1}: expected ${want}° but the file contains ${got}°.`);
+    rows.push({ page: i + 1, from, to: got });
+  }
+  return rows;
+}
+/** Counts pages of a generated PDF and throws if it is not what was requested. */
+export async function verifyPageCount(bytes, expected) { const n = (await loadPdf(bytes)).getPageCount(); if (n !== expected) throw new Error(`Verification failed: expected ${expected} pages but the output has ${n}.`); return n; }
+
 /** Map a point in the *visual* page (origin bottom-left of the page as displayed) to unrotated page space. */
 export function visualToPage(vx, vy, W, H, rot) {
   switch (((rot % 360) + 360) % 360) { case 90: return { x: W - vy, y: vx, angle: -90 }; case 180: return { x: W - vx, y: H - vy, angle: 180 }; case 270: return { x: vy, y: H - vx, angle: 90 }; default: return { x: vx, y: vy, angle: 0 }; }

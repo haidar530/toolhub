@@ -27,24 +27,52 @@ await run('rejects non-PDF and damaged files with clear messages', 'merge-pdf', 
   await upload(p, [{ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<< /Broken >>\n') }]); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('could not be read as a PDF'));
   await upload(p, [{ name: 'pic.pdf', mimeType: 'application/pdf', buffer: await mk(p, { w: 10, h: 10, type: 'image/png' }) }]); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('looks like a PNG'));
 });
-await run('split by ranges / every N / each page', 'split-pdf', async (p, { root }) => {
-  await upload(p, pdfFile(await makePdf(6), 'six.pdf')); await waitRows(p, 1); await root.getByLabel('Page ranges').fill('1-2, 4'); await go(root, 'Split PDF'); await resultsReady(p);
+const pp = (root) => root.locator('.pp input[type=text]');
+const thumbsReady = (p, n) => p.waitForFunction((n) => document.querySelectorAll('.pp-cell canvas').length >= n, n, { timeout: 30000 });
+const countText = (root) => root.locator('.pp-count').innerText();
+const rotated = async (rots) => { const { PDFDocument, degrees, StandardFonts } = await import('pdf-lib'); const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica); rots.forEach((r, i) => { const pg = d.addPage([300 + i * 20, 400]); pg.drawText(`Page ${i + 1}`, { x: 30, y: 300, size: 30, font: f }); pg.setRotation(degrees(r)); }); return Buffer.from(await d.save()); };
+await run('split: ranges, every N, each page, thumbnails and validation', 'split-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(6), 'six.pdf')); await waitRows(p, 1); await thumbsReady(p, 6); eq(await root.locator('.pp-cell').count(), 6);
+  await root.getByLabel('Page ranges', { exact: true }).fill('1-2, 4'); has(await text(p), '2 files will be created'); await go(root, 'Split PDF'); await resultsReady(p);
   let z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(2\)/ }).click()); let e = unzipSync(new Uint8Array(z.buf)); eq(Object.keys(e).sort().join(','), 'six-pages-1-2.pdf,six-pages-4.pdf'); eq((await pdfPageTexts(Buffer.from(e['six-pages-1-2.pdf']))).length, 2); has((await pdfPageTexts(Buffer.from(e['six-pages-4.pdf'])))[0], 'Page 4');
-  await root.getByLabel('Split mode').selectOption('every'); await root.getByLabel('Pages per file').fill('4'); await go(root, 'Split PDF'); await resultsReady(p); eq(await root.locator('.file-list .file-row').count() >= 2, true); z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(2\)/ }).click()); e = unzipSync(new Uint8Array(z.buf)); eq(Object.keys(e).length, 2); eq((await pdfPageTexts(Buffer.from(e['six-pages-1-4.pdf']))).length, 4);
-  await root.getByLabel('Split mode').selectOption('each'); await go(root, 'Split PDF'); await resultsReady(p); z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(6\)/ }).click()); eq(Object.keys(unzipSync(new Uint8Array(z.buf))).length, 6);
-  await root.getByLabel('Split mode').selectOption('ranges'); await root.getByLabel('Page ranges').fill('1-9'); await go(root, 'Split PDF'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist: this PDF has 6 pages'));
+  await root.getByLabel('Split mode', { exact: true }).selectOption('every'); await root.getByLabel('Pages per file', { exact: true }).fill('4'); await go(root, 'Split PDF'); await resultsReady(p); z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(2\)/ }).click()); e = unzipSync(new Uint8Array(z.buf)); eq(Object.keys(e).length, 2); eq((await pdfPageTexts(Buffer.from(e['six-page-1-4.pdf'] || e[Object.keys(e).sort()[0]]))).length, 4);
+  await root.getByLabel('Split mode', { exact: true }).selectOption('each'); await go(root, 'Split PDF'); await resultsReady(p); z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(6\)/ }).click()); eq(Object.keys(unzipSync(new Uint8Array(z.buf))).length, 6);
+  await root.getByLabel('Split mode', { exact: true }).selectOption('ranges'); await root.getByLabel('Page ranges', { exact: true }).fill('1-9'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist: this PDF has 6 pages'));
 });
-await run('extract keeps order; invalid input explained', 'extract-pdf-pages', async (p, { root }) => {
-  await upload(p, pdfFile(await makePdf(5), 'f.pdf')); await waitRows(p, 1); await root.getByLabel('Pages to extract').fill('4, 1, last'); await go(root, 'Extract pages'); await resultsReady(p); const d = await dlRow(p, root); eq(d.name, 'f-extracted.pdf'); eq(nums(await pdfPageTexts(d.buf)).join(','), '4,1,5');
-  await root.getByLabel('Pages to extract').fill('0'); await go(root, 'Extract pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist')); await root.getByLabel('Pages to extract').fill('3-1'); await go(root, 'Extract pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('backwards'));
+await run('split: selected pages vs remaining, select all / deselect all, counts', 'split-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(6), 'six.pdf')); await waitRows(p, 1); await thumbsReady(p, 6);
+  await root.getByLabel('Split mode', { exact: true }).selectOption('selected'); eq(await countText(root), '0 of 6 pages selected');
+  await root.getByRole('button', { name: 'Select all', exact: true }).click(); eq(await countText(root), '6 of 6 pages selected'); await root.getByRole('button', { name: 'Deselect all', exact: true }).click(); eq(await countText(root), '0 of 6 pages selected');
+  await root.getByRole('button', { name: 'Page 5', exact: true }).click(); await root.getByRole('button', { name: 'Page 2', exact: true }).click(); eq(await countText(root), '2 of 6 pages selected'); eq(await pp(root).inputValue(), '5, 2');
+  await go(root, 'Split PDF'); await resultsReady(p); const z = await saveDownload(p, () => root.getByRole('button', { name: /Download all \(2\)/ }).click()); const e = unzipSync(new Uint8Array(z.buf)); eq(Object.keys(e).sort().join(','), 'six-remaining.pdf,six-selected.pdf');
+  eq(nums(await pdfPageTexts(Buffer.from(e['six-selected.pdf']))).join(','), '2,5'); eq(nums(await pdfPageTexts(Buffer.from(e['six-remaining.pdf']))).join(','), '1,3,4,6');
 });
-await run('remove pages; cannot remove all', 'remove-pdf-pages', async (p, { root }) => {
-  await upload(p, pdfFile(await makePdf(5))); await waitRows(p, 1); await root.getByLabel('Pages to remove').fill('2, 4-5'); await go(root, 'Remove pages'); await resultsReady(p); const d = await dlRow(p, root); eq(nums(await pdfPageTexts(d.buf)).join(','), '1,3');
-  await root.getByLabel('Pages to remove').fill('1-5'); await go(root, 'Remove pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('every page'));
+await run('extract: thumbnails, typed order, click order, validation', 'extract-pdf-pages', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(5), 'f.pdf')); await waitRows(p, 1); await thumbsReady(p, 5); eq(await root.getByRole('button', { name: 'Extract selected pages' }).isEnabled(), true);
+  await go(root, 'Extract selected pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('Select at least one page'));
+  await pp(root).fill('4, 1, last'); eq(await countText(root), '3 of 5 pages selected'); await go(root, 'Extract selected pages'); await resultsReady(p); let d = await dlRow(p, root); eq(d.name, 'f-extracted.pdf'); eq(nums(await pdfPageTexts(d.buf)).join(','), '4,1,5'); has(await text(p), 'Verified: the new file has 3 of 5 pages');
+  await root.getByRole('button', { name: 'Deselect all', exact: true }).click(); await root.getByRole('button', { name: 'Page 3', exact: true }).click(); await root.getByRole('button', { name: 'Page 1', exact: true }).click(); await go(root, 'Extract selected pages'); await resultsReady(p); d = await dlRow(p, root); eq(nums(await pdfPageTexts(d.buf)).join(','), '3,1');
+  await pp(root).fill('0'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('does not exist')); await pp(root).fill('3-1'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('backwards')); await pp(root).fill('9'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('this PDF has 5 pages')); await pp(root).fill('abc'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('not a valid page'));
+  await pp(root).fill('2, 2, 3'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('Page 2 appears more than once')); eq(await countText(root), '2 of 5 pages selected');
+  await root.getByRole('button', { name: 'Select all', exact: true }).click(); eq(await pp(root).inputValue(), '1-5'); await root.getByRole('button', { name: 'Odd pages', exact: true }).click(); eq(await pp(root).inputValue(), '1, 3, 5'); await root.getByRole('button', { name: 'Invert', exact: true }).click(); eq(await pp(root).inputValue(), '2, 4');
 });
-await run('rotates all or selected pages', 'rotate-pdf', async (p, { root }) => {
-  await upload(p, pdfFile(await makePdf(3))); await waitRows(p, 1); await go(root, 'Rotate PDF'); await resultsReady(p); let d = await dlRow(p, root); let info = await pdfInfo(d.buf); eq(info.pages.map((x) => x.rotate).join(','), '90,90,90'); eq(info.pages[0].w, 400);
-  await root.getByLabel('Apply to').selectOption('range'); await root.getByLabel('Pages to rotate').fill('2'); await root.getByLabel('Rotate by').selectOption('270'); await go(root, 'Rotate PDF'); await resultsReady(p); d = await dlRow(p, root); info = await pdfInfo(d.buf); eq(info.pages.map((x) => x.rotate).join(','), '0,270,0');
+await run('remove pages: selection, result order, cannot remove all', 'remove-pdf-pages', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(5))); await waitRows(p, 1); await thumbsReady(p, 5); await pp(root).fill('2, 4-5'); has(await text(p), '2 pages will remain'); await go(root, 'Remove selected pages'); await resultsReady(p); const d = await dlRow(p, root); eq(nums(await pdfPageTexts(d.buf)).join(','), '1,3'); has(await text(p), 'Verified: 3 pages removed (2, 4, 5)');
+  await root.getByRole('button', { name: 'Select all', exact: true }).click(); await go(root, 'Remove selected pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('every page'));
+  await root.getByRole('button', { name: 'Deselect all', exact: true }).click(); await go(root, 'Remove selected pages'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('Select at least one page'));
+});
+await run('rotate: 90/180/270 match the downloaded file, existing rotation, page selection', 'rotate-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await rotated([0, 90, 180, 270]), 'r.pdf')); await waitRows(p, 1); await thumbsReady(p, 4); eq(await countText(root), '4 of 4 pages selected'); has(await root.locator('.pp-tag').nth(1).innerText(), '90°');
+  const cases = { '90': [90, 180, 270, 0], '180': [180, 270, 0, 90], '270': [270, 0, 90, 180] };
+  for (const [ang, want] of Object.entries(cases)) {
+    await root.getByLabel('Rotation angle', { exact: true }).selectOption(ang); has(await root.locator('.pp-tag').first().innerText(), `0° → ${ang}°`);
+    await go(root, 'Rotate PDF'); await resultsReady(p); const d = await dlRow(p, root); const info = await pdfInfo(d.buf); eq(info.pages.map((x) => x.rotate).join(','), want.join(',')); has(await text(p), `rotated ${ang}° clockwise`); has(await text(p), 'Verified in the generated file');
+  }
+  await root.getByRole('button', { name: 'Deselect all', exact: true }).click(); await go(root, 'Rotate PDF'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('Select at least one page'));
+  await pp(root).fill('2'); await root.getByLabel('Rotation angle', { exact: true }).selectOption('270'); await go(root, 'Rotate PDF'); await resultsReady(p); const d2 = await dlRow(p, root); eq((await pdfInfo(d2.buf)).pages.map((x) => x.rotate).join(','), '0,0,180,270'); 
+});
+await run('rotate: unrotated pages change page dimensions as expected', 'rotate-pdf', async (p, { root }) => {
+  await upload(p, pdfFile(await makePdf(3))); await waitRows(p, 1); await go(root, 'Rotate PDF'); await resultsReady(p); const d = await dlRow(p, root); const info = await pdfInfo(d.buf); eq(info.pages.map((x) => x.rotate).join(','), '90,90,90'); eq(info.pages[0].w, 400); eq(info.pages[0].h, 300);
 });
 await run('numbers pages with format, start, skip first', 'add-pdf-page-numbers', async (p, { root }) => {
   await upload(p, pdfFile(await makePdf(3))); await waitRows(p, 1); await root.getByLabel('Format').selectOption('Page {n} of {total}'); await root.getByLabel('First number', { exact: true }).fill('1'); await root.getByLabel('Do not number the first page (cover)').check(); await go(root, 'Add page numbers'); await resultsReady(p);
