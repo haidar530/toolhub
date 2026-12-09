@@ -63,7 +63,7 @@ ${blogLive ? `<a href="/blog/"${cur('/blog/')}>Blog</a>` : ''}</nav>
 <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode"><span class="sun">${icon('sun')}</span><span class="moon">${icon('moon')}</span></button>
 <button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">${icon('menu')}</button>
 </div></div></header>
-<dialog class="search-dialog" id="search-dialog" aria-label="Search tools"><div class="search-panel"><label class="sr-only" for="search-input">Search tools</label><input id="search-input" type="search" autocomplete="off" placeholder="Search tools, e.g. compress image, QR code…" role="combobox" aria-expanded="true" aria-controls="search-results"><ul class="results" id="search-results" role="listbox"></ul><div class="sr-only" aria-live="polite" id="search-live"></div></div></dialog>`;
+<dialog class="search-dialog" id="search-dialog" aria-label="Search tools"><div class="search-panel"><label class="sr-only" for="search-input">Search tools</label><input id="search-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search tools, e.g. compress image, QR code…" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-autocomplete="list" aria-controls="search-results"><ul class="results" id="search-results" role="listbox"></ul><div class="sr-only" aria-live="polite" id="search-live"></div></div></dialog>`;
 }
 
 export function footer() {

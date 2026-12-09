@@ -61,19 +61,25 @@ function renderResults(ul, items, q, live) {
 }
 function wireCombo(input, ul, live) {
   let items = [], active = 0;
+  // aria-expanded mirrors whether the result list is showing options; the active option is only referenced while it is open
+  const sync = () => { const open = !ul.hidden && !!$$('a', ul).length; input.setAttribute('aria-expanded', open ? 'true' : 'false'); if (!open) input.removeAttribute('aria-activedescendant'); else { const a = $$('a', ul)[active]; if (a) input.setAttribute('aria-activedescendant', a.id); } };
   const setActive = (i) => { const as = $$('a', ul); if (!as.length) return; active = (i + as.length) % as.length; as.forEach((a, k) => a.setAttribute('aria-selected', k === active)); input.setAttribute('aria-activedescendant', as[active].id); as[active].scrollIntoView({ block: 'nearest' }); };
-  input.addEventListener('input', async () => { const q = input.value.trim(); const idx = await loadIndex(); items = search(idx, q); active = 0; renderResults(ul, items, q, live); ul.hidden = !q; });
+  input.addEventListener('input', async () => { const q = input.value.trim(); const idx = await loadIndex(); items = search(idx, q); active = 0; renderResults(ul, items, q, live); ul.hidden = !q; sync(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
     else if (e.key === 'Enter' && items.length) { const a = $$('a', ul)[active]; if (a) { e.preventDefault(); location.href = a.href; } }
+    else if (e.key === 'Escape' && input.getAttribute('aria-expanded') === 'true' && !input.closest('dialog')) { e.preventDefault(); ul.hidden = true; sync(); }
   });
+  input.addEventListener('blur', () => { if (!input.closest('dialog')) setTimeout(() => { if (document.activeElement !== input && !ul.contains(document.activeElement)) { ul.hidden = true; sync(); } }, 150); });
+  input.addEventListener('focus', () => { if (input.value.trim() && $$('a', ul).length) { ul.hidden = false; sync(); } });
+  return sync;
 }
 const dlg = $('#search-dialog');
 if (dlg) {
   const input = $('#search-input'), ul = $('#search-results'), live = $('#search-live');
-  wireCombo(input, ul, live);
-  const open = () => { if (!dlg.open) dlg.showModal?.(); input.focus(); input.select(); loadIndex(); };
+  const sync = wireCombo(input, ul, live); dlg.addEventListener('close', () => { ul.hidden = true; sync(); });
+  const open = () => { if (!dlg.open) dlg.showModal?.(); input.focus(); input.select(); loadIndex(); if (input.value.trim() && $$('a', ul).length) { ul.hidden = false; sync(); } };
   $$('[data-search-open]').forEach((b) => b.addEventListener('click', open));
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   document.addEventListener('keydown', (e) => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); open(); } });

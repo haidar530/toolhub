@@ -45,8 +45,8 @@ export function homePage({ assets, articles }) {
 <section class="hero"><div class="container hero-grid"><div>
 <h1>All Your Everyday Online Tools in One Place</h1>
 <p class="lead">Free, fast and easy-to-use online tools for images, PDFs, text, calculations, design, SEO and more.</p>
-<form class="search-box" role="search" action="/tools/" method="get" data-hero-search><label class="sr-only" for="hero-q">Search ${pub.length} tools</label><input id="hero-q" name="q" type="search" autocomplete="off" placeholder="Search tools, e.g. compress image, merge PDF…" aria-controls="hero-suggest"><button class="btn btn-primary" type="submit">${icon('search')} Search</button><ul class="suggest results" id="hero-suggest" role="listbox" hidden></ul></form>
-<div class="chips" aria-label="Suggested searches">${['compress image','pdf','qr code','password','word counter','convert'].map((q) => `<a class="chip" href="/tools/?q=${encodeURIComponent(q)}">${esc(q)}</a>`).join('')}</div>
+<form class="search-box" role="search" action="/tools/" method="get" data-hero-search><label class="sr-only" for="hero-q">Search ${pub.length} tools</label><input id="hero-q" name="q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search tools, e.g. compress image, merge PDF…" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-autocomplete="list" aria-controls="hero-suggest"><button class="btn btn-primary" type="submit">${icon('search')} Search</button><ul class="suggest results" id="hero-suggest" role="listbox" hidden></ul></form>
+<div class="chips" role="group" aria-label="Suggested searches">${['compress image','pdf','qr code','password','word counter','convert'].map((q) => `<a class="chip" href="/tools/?q=${encodeURIComponent(q)}">${esc(q)}</a>`).join('')}</div>
 <ul class="trust"><li>${icon('badge-check')} Free to use</li><li>${icon('user-x')} No registration</li><li>${icon('smartphone')} Works on desktop, tablet and phone</li><li>${icon('shield-check')} Files stay in your browser for local tools</li></ul>
 </div><div class="hero-art">${heroArt}</div></div></section>
 ${adSlot('homeBelowHero')}
