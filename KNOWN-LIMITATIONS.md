@@ -35,3 +35,8 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - Contact page has no form (no backend); it shows the owner's email address as a mailto link (`contactEmail` in `site.config.js`).
 - Social sharing images exist per category only (not per tool); blog featured images are not supplied yet. See SEO-AUDIT.md for all remaining issues.
 - Ads are disabled; consent management is not implemented.
+
+## Investigation: Unicode in Word to PDF / Text to PDF / invoices (not implemented)
+- **Why non-Latin text becomes "?"**: pdf-lib's built-in fonts (Helvetica etc.) only cover WinAnsi (Western European) characters.
+- **What it would take**: embed a TrueType font with pdf-lib, which also needs the MIT-licensed `@pdf-lib/fontkit` package (not currently a dependency). A free candidate is **DejaVu Sans** (Bitstream Vera licence: free to embed and redistribute, keep the licence notice; about 760 KB, lazy-loadable only on the PDF-writing tools). Checked on this machine: it covers Basic Latin, Greek and Hebrew letters, and (by its published coverage) Cyrillic and unshaped Arabic; it does **not** cover CJK, Devanagari or emoji, and Arabic/Indic text would need shaping that pdf-lib does not do. Inter (SIL OFL) covers Latin/Greek/Cyrillic only.
+- **Why it was not done here**: it needs a new runtime dependency and a bundled font file, which changes the zero-cost licence inventory (LICENSES.md) and download size; installing a new package was not permitted in this environment. Recommended next step if you want it: approve `@pdf-lib/fontkit` + DejaVu Sans (Latin/Greek/Cyrillic/Hebrew) and keep the "?" disclosure for CJK/Arabic/Indic.

@@ -88,7 +88,7 @@ export function imageTool(root, cfg) {
         const res = await spec.run({ bitmap: it.bitmap, width: it.width, height: it.height, file: it.file, kind: it.kind, base: it.base, hasAlpha: it.hasAlpha, index: items.indexOf(it), count: items.length });
         if (my !== token) return;
         if (it.result?.url) urls.revoke(it.result.url);
-        it.result = { ...res, url: res.blob && res.preview !== false ? urls.make(res.blob) : null }; renderRow(it);
+        it.result = { ...res, url: res.previewBlob ? urls.make(res.previewBlob) : res.blob && res.preview !== false ? urls.make(res.blob) : null }; renderRow(it);
       } catch (e) { if (my !== token) return; it.result = null; it.row.replaceChildren(h('div', { class: 'status err', role: 'alert' }, h('span', {}, h('strong', {}, `${it.file.name}: `), e.message || 'Could not process this image.'))); }
     }
     if (my !== token) return;

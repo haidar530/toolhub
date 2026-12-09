@@ -10,6 +10,7 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | E2E smoke (every tool page loads, no console/CSP errors, content present) | `tests/e2e/smoke.js` | 252 / 252 |
 | E2E functional (calculators, text, SEO, business, utility, developer) | `tests/e2e/functional.js` | 64 / 64 |
 | E2E QA regression (crop preview, blur region picker, invoice, ad revenue, EAN/UPC decode, typing custom text) | `tests/e2e/qa.js` | 6 / 6 |
+| E2E cross-tool controls audit (labels, sliders, previews, download == preview, cropper output) | `tests/e2e/controls.js` | 108 / 108 |
 | E2E images | `tests/e2e/images.js` | 38 / 38 |
 | E2E PDFs | `tests/e2e/pdfs.js` | 24 / 24 |
 | E2E design | `tests/e2e/design.js` | 7 / 7 |
@@ -23,7 +24,7 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | Static lint of built HTML | `npm run lint` | 126 pages, 0 errors, 0 warnings |
 | Internal link check | `npm run check-links` | 6,203 references, 0 broken |
 
-Total E2E in the current configuration: 505 / 505 (252 + 64 + 38 + 24 + 7 + 3 + 6 + 15 + 96). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
+Total E2E in the current configuration: 613 / 613 (252 + 64 + 38 + 24 + 7 + 3 + 6 + 108 + 15 + 96). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
 
 ## What "real output" means here
 Tool tests do not just check that a page renders. They feed real files and verify the downloaded bytes: images are decoded again and pixels sampled; compressed files are checked against byte targets; PDFs are re-opened with pdf.js and page counts, text and drawing operators checked; ZIPs are unzipped; a real HEIC file (created with pillow-heif) is decoded and its two colours checked; OCR is checked against text drawn into an image; the background remover is checked for an opaque subject and transparent corners. Bugs found by these tests during development were fixed (see git history).

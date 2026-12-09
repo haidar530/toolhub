@@ -17,7 +17,7 @@ export default (root) => imageTool(root, { compare: false,
           images.push({ size: s, bytes: new Uint8Array(await (await canvasBlob(c, 'image/png')).arrayBuffer()) });
         }
         const blob = new Blob([buildIco(images)], { type: 'image/x-icon' });
-        return { blob, name: `${ctx.base}.ico`, preview: false, note: `Contains ${sizes.map((s) => `${s}×${s}`).join(', ')}.${ctx.width !== ctx.height ? ' The source is not square.' : ''}` };
+        const big = images.reduce((a, b) => (b.size > a.size ? b : a)); return { blob, name: `${ctx.base}.ico`, preview: false, previewBlob: new Blob([big.bytes], { type: 'image/png' }), note: `Contains ${sizes.map((s) => `${s}×${s}`).join(', ')}. The preview shows the largest size.${ctx.width !== ctx.height ? ' The source is not square.' : ''}` };
       },
     };
   },
