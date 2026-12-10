@@ -4,7 +4,7 @@
 import { site } from '../config/site.config.js';
 
 const mail = (subject) => `mailto:${site.contactEmail}?subject=${encodeURIComponent(`${site.name}: ${subject}`)}`;
-const UPDATED = '2026-12-09';
+const UPDATED = '2026-12-10';
 
 export const legalPages = {
   'privacy-policy': {
@@ -19,7 +19,7 @@ export const legalPages = {
         'The only information we store in your browser is your light/dark theme choice.',
         'If you email us, we receive the information you put in that email (see “Contacting us by email”).',
       ], p: [] },
-      { h: 'Who we are', p: [`${site.name} is a free website of online tools operated by its owner. You can reach us at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
+      { h: 'Who we are', p: [`${site.name} is a free website of online tools. It is an independently operated website. You can contact its operator at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
       { h: 'How files and text are processed', p: [
         'Tools that handle images, PDFs, documents or text use features built into your browser, such as the File API, Canvas and WebAssembly, to work on your device. The tool pages and the site’s security settings (a content security policy that only allows the site to connect to its own address) are set up so that the tool code does not send your files or text to other servers.',
         'To run, some tools download their own supporting files from this website the first time you use them, for example the fonts used by Word to PDF, the model used by the background remover or the language data used for text recognition. Those are static files served by ToolHub. They do not contain your data and your data is not sent in those requests.',
@@ -38,7 +38,7 @@ export const legalPages = {
         'Text to speech uses voices provided by your browser or operating system, which may be installed locally or provided online by the vendor.',
       ] },
       { h: 'Analytics and tracking', p: [
-        'The site’s code does not include analytics, tracking pixels, session recording, advertising scripts or social media widgets, and the site’s security settings do not permit connections to third-party servers. If we ever add analytics, we will update this policy first and, where the law requires it, ask for your consent before enabling it.',
+        'The site’s code does not include analytics, tracking pixels, session recording, advertising scripts or social media widgets, and Cloudflare Web Analytics is not enabled for this site. The site’s security settings do not permit connections to third-party servers. If we ever add analytics, we will update this policy first and, where the law requires it, ask for your consent before enabling it.',
         'Our hosting provider may collect aggregate technical and security statistics about requests to the site as part of operating its service (see “Hosting and server logs”).',
       ] },
       { h: 'Advertising', p: [
@@ -50,13 +50,17 @@ export const legalPages = {
       ] },
       { h: 'Links to other websites', p: ['Some pages may link to other websites, for example a share button. Following a link takes you to a site we do not control, and its own privacy policy applies from that point.'] },
       { h: 'Contacting us by email', p: [
-        `If you email ${site.contactEmail}, we receive your email address, your message and any attachments, and that email is stored by the email service provider we use. We use it only to read and respond to your message and to improve the site, for example to fix a bug you reported. We do not sell it, add you to a mailing list or use it for advertising.`,
-        'Please do not send confidential or sensitive files or personal information in your message; you do not need to send files to get help with a tool. We keep messages only for as long as we need them to deal with your enquiry and any follow-up, and then delete them or keep them only where we have a legitimate reason or a legal duty to do so.',
+        `If you email ${site.contactEmail}, we receive your email address, your name if it appears in the message, the content of your message, any attachments, and the date and time it was sent. We use this information only to read and reply to your message, to look into and fix problems you report, to improve the site, and to keep a record of any privacy request so we can show that it was handled. We do not sell it, use it for advertising or add you to a mailing list. We share it only with our email service provider, which handles it for us, and where the law requires it.`,
+        'Emails sent to us are received and stored by Google LLC through its Gmail service, which processes them under its own privacy policy and terms. Your email may be processed on servers in countries other than your own.',
+        'Please do not send confidential or sensitive files or personal information. You do not need to send files to get help with a tool.',
       ] },
-      { h: 'Data retention', p: ['We do not store the files or text you process in the tools. Your theme choice stays in your browser until you clear it. Emails are kept as described above. Hosting logs are kept by our hosting provider according to its own policies.'] },
+      { h: 'Data retention', p: [
+        'We do not store the files or text you process in the tools; they stay on your device. Your theme choice stays in your browser until you clear it. Hosting logs are kept by our hosting provider, Cloudflare, according to its own policies.',
+        'We keep email correspondence only for as long as is reasonably necessary to respond to enquiries, resolve issues and meet applicable legal obligations, and then delete it. We may keep a record of a privacy request for as long as we need it to show that the request was handled, or longer where the law requires it.',
+      ] },
       { h: 'Your choices and rights', p: [
         'You can use the site without giving us any personal information. You can clear stored data at any time through your browser’s site-data settings, and you can decline or revoke browser permission requests.',
-        `Depending on where you live (for example in the European Economic Area, the United Kingdom or some US states), you may have rights over personal data held about you, such as the right to ask for access, correction or deletion, to object to or restrict processing, and to complain to your local data protection authority. The only personal information we are likely to hold is what you send us by email. To exercise these rights, or to ask any privacy question, [email us](${mail('Privacy enquiry')}) or use the [Contact Us](/contact/) page, and we will respond to the extent the law requires.`,
+        `Depending on where you live (for example in the European Economic Area, the United Kingdom or some US states), you may have rights over personal data held about you, such as the right to ask for access, correction or deletion, to object to or restrict processing, and to complain to your local data protection authority. The only personal information we are likely to hold is what you send us by email. You can ask us to give you access to, correct or delete the emails we hold from you. To do so, or to ask any privacy question, [email us](${mail('Privacy enquiry')}) or use the [Contact Us](/contact/) page, and we will respond to the extent the law requires.`,
       ] },
       { h: 'Children’s privacy', p: [`${site.name} is a general-purpose site and is not directed at children under 13 (or the higher minimum age that applies where you live). We do not knowingly collect personal information from children. If you believe a child has sent us personal information, please contact us so we can delete it.`] },
       { h: 'Security', p: ['The site is served over HTTPS and sets browser security headers. Keeping files on your own device reduces the amount of data that travels over the internet, but no system is completely secure, and the security of your device and browser remains important.'] },
@@ -70,6 +74,7 @@ export const legalPages = {
     description: `The terms for using ${site.name}: acceptable use, your files and rights, availability, limitations and responsibilities.`,
     intro: `These terms explain the rules for using ${site.name}. They are written to be clear and fair. Please read them together with our [Privacy Policy](/privacy-policy/) and [Disclaimer](/disclaimer/).`,
     sections: [
+      { h: 'Who operates this site', p: [`${site.name} is an independently operated website. You can contact its operator at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
       { h: 'Acceptance of these terms', p: [`By accessing or using ${site.name} you agree to these terms. If you do not agree, please do not use the site. If you use the site on behalf of a business or other organisation, you confirm that you are allowed to accept these terms for it.`] },
       { h: 'Use of the tools', p: ['The tools are provided free of charge for lawful personal and business use. No account is needed. You are responsible for the files and information you process, for having the right to use them, and for how you use the results.'] },
       { h: 'Your files and content', p: [
@@ -95,9 +100,10 @@ export const legalPages = {
       { h: 'Third-party websites and services', p: ['The site may link to other websites or rely on features of your browser provided by third parties. We do not control them and are not responsible for their content, availability or practices.'] },
       { h: 'No warranty', p: ['To the extent permitted by law, the site and tools are provided “as is” and “as available”, without warranties of any kind, whether express or implied, including fitness for a particular purpose, accuracy, reliability and non-infringement.'] },
       { h: 'Limitation of liability', p: [
-        'To the extent permitted by law, the site owner is not liable for any indirect, incidental, special or consequential loss, or for loss of data, profit, business or goodwill, arising from the use of, or inability to use, the site or tools, including losses caused by errors in a result or by a lost or damaged file.',
-        'Nothing in these terms excludes or limits any liability that cannot be excluded or limited by law, or any rights you have as a consumer that cannot be waived under the law that applies to you. If the law where you live gives you rights that conflict with these terms, those rights prevail.',
+        'To the extent permitted by law, the site owner is not liable for any indirect, incidental, special or consequential loss, or for loss of data, profit, business or goodwill, arising from the use of, or inability to use, the site or tools, including losses caused by errors in a result or by a lost or damaged file. The tools are provided free of charge.',
+        'Nothing in these terms excludes or limits liability that cannot be excluded or limited by law, including liability for fraud or fraudulent misrepresentation, or for death or personal injury caused by negligence, or any rights you have as a consumer that cannot be waived. If the law where you live gives you rights that conflict with these terms, those rights prevail.',
       ] },
+      { h: 'Governing law', p: ['These terms, and any dispute arising out of or in connection with them or your use of the site, are governed by the laws of Pakistan, without regard to its conflict-of-law rules. Nothing in this section removes any mandatory consumer-protection rights you have under the law of the country where you live, or any right you have to bring a claim in the courts of that country.'] },
       { h: 'Suspension', p: ['We may restrict or block access to the site for anyone who breaks these terms or misuses the site.'] },
       { h: 'Changes to these terms', p: ['We may update these terms from time to time, for example when tools or features change. The “Last updated” date at the top shows when they last changed. If you continue to use the site after an update, you accept the updated terms.'] },
       { h: 'Contact', p: [`Questions about these terms can be sent to ${site.contactEmail} or through the [Contact Us](/contact/) page. See also our [Privacy Policy](/privacy-policy/).`] },
