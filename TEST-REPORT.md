@@ -59,5 +59,13 @@ The owner then repeated the manual W3C Nu HTML Checker validation on the latest 
 ## Preview indexing (manual, reported by the owner)
 The owner manually verified that the Cloudflare preview homepage returns the response header `X-Robots-Tag: noindex`. This header comes from Cloudflare's handling of preview deployments; the site's own `_headers` file does not set `X-Robots-Tag`, and the built production pages carry `<meta name="robots" content="index,follow,max-image-preview:large">`, are allowed by `robots.txt` and are listed in `sitemap.xml`.
 
+## Legal pages: outstanding review (not legal advice)
+The Privacy Policy, Terms of Use and Disclaimer were written by the project, checked against the site's actual behaviour, and have **not been reviewed by a lawyer**. Removing the "Draft for owner review" banner does not change that. Items still needing professional review:
+- the Pakistan governing-law clause and how it interacts with mandatory consumer rights elsewhere;
+- the limitation-of-liability wording and its carve-outs (fraud, death or personal injury, non-waivable consumer rights);
+- the data-protection wording (retention of emailed correspondence, the rights section, children's privacy age) for the jurisdictions the site serves;
+- the owner being an individual (Fraz Haidar) rather than a registered company;
+- before any advertising is enabled (AdSense is disabled): consent handling, the advertising section and `ads.txt`.
+
 ## Word → PDF / PDF → Word engine work (branch claude/word-pdf-engine)
 Fidelity measurements against a LibreOffice reference (not Word), the docx-preview comparison and the full list of remaining differences are in `docs/WORD-PDF-ENGINE-INVESTIGATION.md`. Formatting is **not** claimed to be fully preserved; only the items covered by the automated tests above and the measured corpus results there are demonstrated. Also run: `npm run validate`, `npm run build` (124 pages, 108/110 tools published), `npm run lint` (0 errors, 0 warnings), `npm run check-links` (6,203 references, 0 broken), `npm run seo-audit` (0 errors, 0 warnings), `npm run perf-check`.

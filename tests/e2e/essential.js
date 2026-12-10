@@ -17,7 +17,7 @@ for (const slug of PAGES) await run(`essential page /${slug}/ metadata, links an
   ok(m.title && m.desc.length > 40, 'has title and description'); ok(m.canon.endsWith(`/${slug}/`), `canonical ${m.canon}`); ok(!/noindex/i.test(m.robots), 'indexable');
   eq(m.h1, 1, 'one h1'); ok(m.scripts.every((s) => s.startsWith(base)), 'only same-origin scripts'); ok(m.crumbs.includes('/'), 'breadcrumb home link');
   for (const f of ['/about/', '/contact/', '/privacy-policy/', '/terms-of-use/', '/disclaimer/']) ok(m.foot.includes(f), `footer links ${f}`);
-  eq(m.draft, ['privacy-policy', 'terms-of-use', 'disclaimer'].includes(slug), 'draft notice only on the three legal pages');
+  eq(m.draft, false, 'no draft notice on the published essential pages');
   for (const l of new Set(m.links)) { const r = await p.context().request.get(base + l); ok(r.ok(), `${l} resolves`); }
   await p.setViewportSize({ width: 320, height: 700 }); await p.goto(`${base}/${slug}/`); ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no horizontal overflow at 320px');
 });
@@ -45,6 +45,9 @@ await run('owner identity is consistent and no company is invented', '', async (
     ok(!/\b(Ltd|LLC|Pvt|GmbH|registration number|registered office|Co\.|Corp)\b/i.test(t.replace(/not (operated by )?a registered company/gi, '').replace(/Google LLC/g, '')), `${slug} invents no company details`);
   }
   await p.goto(`${base}/terms-of-use/`); ok(/laws of Pakistan/.test(await p.locator('main').innerText()), 'Pakistan governing law kept');
+});
+await run('legal pages make no claim of professional legal review', '', async (p, { base }) => {
+  for (const slug of ['privacy-policy', 'terms-of-use', 'disclaimer']) { await p.goto(`${base}/${slug}/`); const t = await p.locator('main').innerText(); ok(!/(reviewed|approved|vetted|checked) by (a |our )?(qualified )?(lawyer|solicitor|attorney|legal)/i.test(t), `${slug} claims no legal review`); ok(/not legal advice|not professional|do not create any professional/i.test(await p.locator('main').innerText()) || slug !== 'disclaimer', 'disclaimer keeps not-legal-advice wording'); }
 });
 await run('privacy and disclaimer wording', '', async (p, { base }) => {
   await p.goto(`${base}/privacy-policy/`); const t = await p.locator('main').innerText();
