@@ -6,6 +6,8 @@ import { site } from '../config/site.config.js';
 const mail = (subject, body) => `mailto:${site.contactEmail}?subject=${encodeURIComponent(`${site.name}: ${subject}`)}${body ? `&body=${encodeURIComponent(body.join('\r\n')).replace(/\(/g, '%28').replace(/\)/g, '%29')}` : ''}`;
 const GOOGLE_PRIVACY = 'https://policies.google.com/privacy', GOOGLE_ADS = 'https://policies.google.com/technologies/ads', GOOGLE_ADSETTINGS = 'https://adssettings.google.com', CLOUDFLARE_PRIVACY = 'https://www.cloudflare.com/privacypolicy/';
 const UPDATED = '2026-12-10';
+const OWNER = 'Fraz Haidar';
+const OPERATOR = `${site.name} is personally owned and operated by ${OWNER}, an individual based in Pakistan. It is an independent website and is not operated by a registered company.`;
 const BUG_BODY = ['Tool name or page address (URL):', '', 'What I did:', '', 'What I expected to happen:', '', 'What happened instead (include any error message):', '', 'Browser and version:', 'Device and operating system:', 'File type and approximate size (for example “PDF, 12 pages, 3 MB”):', '', 'Please do not attach confidential or private files.'];
 const SUGGEST_BODY = ['Tool or improvement I would like:', '', 'What I would use it for:', '', 'Similar tools I have seen (optional):', '', 'Please do not include confidential information.'];
 
@@ -22,7 +24,7 @@ export const legalPages = {
         'The only information we store in your browser is your light/dark theme choice.',
         'If you email us, we receive the information you put in that email (see “Contacting us by email”).',
       ], p: [] },
-      { h: 'Who we are', p: [`${site.name} is a free website of online tools. It is an independently operated website. You can contact its operator at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
+      { h: 'Who we are', p: [`${site.name} is a free website of online tools. ${OPERATOR} ${OWNER} is the person responsible for the site and for the personal information described in this policy. You can contact ${OWNER} at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
       { h: 'How files and text are processed', p: [
         'Tools that handle images, PDFs, documents or text use features built into your browser, such as the File API, Canvas and WebAssembly, to work on your device. The tool pages and the site’s security settings (a content security policy that only allows the site to connect to its own address) are set up so that the tool code does not send your files or text to other servers.',
         'To run, some tools download their own supporting files from this website the first time you use them, for example the fonts used by Word to PDF, the model used by the background remover or the language data used for text recognition. Those are static files served by ToolHub. They do not contain your data and your data is not sent in those requests.',
@@ -69,7 +71,7 @@ export const legalPages = {
       { h: 'Children’s privacy', p: [`${site.name} is a general-purpose site and is not directed at children under 13 (or the higher minimum age that applies where you live). We do not knowingly collect personal information from children. If you believe a child has sent us personal information, please contact us so we can delete it.`] },
       { h: 'Security', p: ['The site is served over HTTPS and sets browser security headers. Keeping files on your own device reduces the amount of data that travels over the internet, but no system is completely secure, and the security of your device and browser remains important.'] },
       { h: 'Changes to this policy', p: ['We may update this policy, for example if we add a feature, analytics or advertising. The “Last updated” date at the top shows when it last changed. Material changes will be reflected here before they take effect.'] },
-      { h: 'Contact', p: [`Questions about this policy can be sent to ${site.contactEmail} or through the [Contact Us](/contact/) page. See also our [Terms of Use](/terms-of-use/) and [Disclaimer](/disclaimer/).`] },
+      { h: 'Contact', p: [`Questions about this policy can be sent to ${OWNER} at ${site.contactEmail} or through the [Contact Us](/contact/) page. See also our [Terms of Use](/terms-of-use/) and [Disclaimer](/disclaimer/).`] },
     ],
   },
 
@@ -78,7 +80,7 @@ export const legalPages = {
     description: `The terms for using ${site.name}: acceptable use, your files and rights, availability, limitations and responsibilities.`,
     intro: `These terms explain the rules for using ${site.name}. They are written to be clear and fair. Please read them together with our [Privacy Policy](/privacy-policy/) and [Disclaimer](/disclaimer/).`,
     sections: [
-      { h: 'Who operates this site', p: [`${site.name} is an independently operated website. You can contact its operator at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
+      { h: 'Who operates this site', p: [`${OPERATOR} In these terms, “we”, “us” and “the site owner” mean ${OWNER}. You can contact ${OWNER} at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
       { h: 'Acceptance of these terms', p: [`By accessing or using ${site.name} you agree to these terms. If you do not agree, please do not use the site. If you use the site on behalf of a business or other organisation, you confirm that you are allowed to accept these terms for it.`] },
       { h: 'Use of the tools', p: ['The tools are provided free of charge for lawful personal and business use. No account is needed. You are responsible for the files and information you process, for having the right to use them, and for how you use the results.'] },
       { h: 'Your files and content', p: [
@@ -110,7 +112,7 @@ export const legalPages = {
       { h: 'Governing law', p: ['These terms, and any dispute arising out of or in connection with them or your use of the site, are governed by the laws of Pakistan, without regard to its conflict-of-law rules. Nothing in this section removes any mandatory consumer-protection rights you have under the law of the country where you live, or any right you have to bring a claim in the courts of that country.'] },
       { h: 'Suspension', p: ['We may restrict or block access to the site for anyone who breaks these terms or misuses the site.'] },
       { h: 'Changes to these terms', p: ['We may update these terms from time to time, for example when tools or features change. The “Last updated” date at the top shows when they last changed. If you continue to use the site after an update, you accept the updated terms.'] },
-      { h: 'Contact', p: [`Questions about these terms can be sent to ${site.contactEmail} or through the [Contact Us](/contact/) page. See also our [Privacy Policy](/privacy-policy/).`] },
+      { h: 'Contact', p: [`Questions about these terms can be sent to ${OWNER} at ${site.contactEmail} or through the [Contact Us](/contact/) page. See also our [Privacy Policy](/privacy-policy/).`] },
     ],
   },
 
@@ -137,8 +139,8 @@ export const legalPages = {
       { h: 'SEO and previews', p: ['SEO tools produce files, tags and previews that are approximations. Search engines decide how pages are crawled, indexed and displayed, and no tool can guarantee rankings or traffic.'] },
       { h: 'Accuracy and availability', p: ['We work to keep the tools and text accurate and up to date, but we do not guarantee that they are complete, error-free or always available. Browser and device differences can affect how a tool behaves.'] },
       { h: 'Third-party trademarks', p: ['Product and company names mentioned on this site, such as Microsoft Word, Adobe, Google and Pinterest, belong to their owners. Their use does not imply affiliation, sponsorship or endorsement.'] },
-      { h: 'Limitation of liability', p: [`To the extent permitted by law, ${site.name} and its owner are not liable for indirect, incidental, special or consequential loss, or for loss of data, profit, business or goodwill, that results from relying on the tools or information on this site. The tools are provided free of charge. Nothing in this disclaimer excludes or limits liability that cannot be excluded or limited by law, including liability for fraud or fraudulent misrepresentation, or for death or personal injury caused by negligence, or any consumer right that cannot be waived. See the [Terms of Use](/terms-of-use/) for the full terms.`] },
-      { h: 'Contact', p: [`If you notice something wrong or unclear, please tell us through the [Contact Us](/contact/) page or at ${site.contactEmail}.`] },
+      { h: 'Limitation of liability', p: [`To the extent permitted by law, ${site.name} and its owner, ${OWNER}, are not liable for indirect, incidental, special or consequential loss, or for loss of data, profit, business or goodwill, that results from relying on the tools or information on this site. The tools are provided free of charge. Nothing in this disclaimer excludes or limits liability that cannot be excluded or limited by law, including liability for fraud or fraudulent misrepresentation, or for death or personal injury caused by negligence, or any consumer right that cannot be waived. See the [Terms of Use](/terms-of-use/) for the full terms.`] },
+      { h: 'Contact', p: [`${site.name} is personally owned and operated by ${OWNER}. If you notice something wrong or unclear, please tell us through the [Contact Us](/contact/) page or at ${site.contactEmail}.`] },
     ],
   },
 
@@ -147,6 +149,7 @@ export const legalPages = {
     description: `What ${site.name} is, who the tools are for, how they work in your browser and how they are tested and maintained.`,
     intro: `${site.name} is a collection of free online tools for everyday jobs: shrinking a photo, merging a PDF, counting words, working out a percentage or creating a QR code. The aim is simple: tools that are quick to use, work without sign-up and respect your privacy.`,
     sections: [
+      { h: 'Who runs ToolHub', p: [`${OPERATOR} You can reach ${OWNER} by email at ${site.contactEmail} or through the [Contact Us](/contact/) page.`] },
       { h: 'Our purpose', p: ['Many small tasks need a tool, but finding one often means installing software, creating an account or uploading a private file to an unknown server. We want to offer a clear, fast and honest alternative: open the page, do the task and leave.', 'We try to describe each tool plainly, including what it cannot do, so you know what to expect before you start.'] },
       { h: 'What you will find', p: ['The tools are grouped into categories. You can browse them all on the [All Tools](/tools/) page.'], ul: [
         '[Image Tools](/image-tools/): compress, resize, crop, convert and edit images.',
@@ -194,7 +197,7 @@ export const legalPages = {
         'A screenshot, if it helps.',
       ] },
       { h: 'Please do not send confidential information', p: ['Do not attach private, confidential or sensitive files, or include passwords, identity numbers, financial details or other personal information in your message. Describe the problem instead; if we need an example file, we will say so, and you can send a harmless sample made for the purpose.'] },
-      { h: 'Good to know', p: ['We use the messages we receive to improve the site. We are a small project and cannot promise a reply time or that every suggestion will be added. We can only help with ToolHub’s own tools and pages. For problems with your own documents or software, the tool’s page may help, but we cannot support other software.', 'How we handle emails you send is explained in the [Privacy Policy](/privacy-policy/). You can also browse all [tools](/tools/).'] },
+      { h: 'Good to know', p: [`${OPERATOR} Because the site is run by one person, replies can take time.`, 'We use the messages we receive to improve the site. We are a small project and cannot promise a reply time or that every suggestion will be added. We can only help with ToolHub’s own tools and pages. For problems with your own documents or software, the tool’s page may help, but we cannot support other software.', 'How we handle emails you send is explained in the [Privacy Policy](/privacy-policy/). You can also browse all [tools](/tools/).'] },
     ],
   },
 };

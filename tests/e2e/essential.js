@@ -38,6 +38,14 @@ await run('contact page: copy button, mailto subjects and message templates', ''
   ok(decodeURIComponent(hrefs.find((x) => /Bug%20report/.test(x))).includes('Browser and version'), 'bug template asks for browser and version');
   eq(await p.locator('form').count(), 0, 'no form');
 });
+await run('owner identity is consistent and no company is invented', '', async (p, { base }) => {
+  for (const slug of PAGES) {
+    await p.goto(`${base}/${slug}/`); const t = await p.locator('main').innerText();
+    ok(/Fraz Haidar/.test(t), `${slug} names the owner`); ok(/personally owned and operated|personally owned/.test(t), `${slug} says individual owner`);
+    ok(!/\b(Ltd|LLC|Pvt|GmbH|registration number|registered office|Co\.|Corp)\b/i.test(t.replace(/not (operated by )?a registered company/gi, '').replace(/Google LLC/g, '')), `${slug} invents no company details`);
+  }
+  await p.goto(`${base}/terms-of-use/`); ok(/laws of Pakistan/.test(await p.locator('main').innerText()), 'Pakistan governing law kept');
+});
 await run('privacy and disclaimer wording', '', async (p, { base }) => {
   await p.goto(`${base}/privacy-policy/`); const t = await p.locator('main').innerText();
   ok(/speech recognition/i.test(t) && /online voices/i.test(t) && /Cloudflare/.test(t), 'speech exceptions and Cloudflare covered');
