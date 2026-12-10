@@ -3,8 +3,11 @@
 // Statements about the site's behaviour were checked against the code (see PRIVACY-AUDIT notes in the pull request).
 import { site } from '../config/site.config.js';
 
-const mail = (subject) => `mailto:${site.contactEmail}?subject=${encodeURIComponent(`${site.name}: ${subject}`)}`;
+const mail = (subject, body) => `mailto:${site.contactEmail}?subject=${encodeURIComponent(`${site.name}: ${subject}`)}${body ? `&body=${encodeURIComponent(body.join('\r\n')).replace(/\(/g, '%28').replace(/\)/g, '%29')}` : ''}`;
+const GOOGLE_PRIVACY = 'https://policies.google.com/privacy', GOOGLE_ADS = 'https://policies.google.com/technologies/ads', GOOGLE_ADSETTINGS = 'https://adssettings.google.com', CLOUDFLARE_PRIVACY = 'https://www.cloudflare.com/privacypolicy/';
 const UPDATED = '2026-12-10';
+const BUG_BODY = ['Tool name or page address (URL):', '', 'What I did:', '', 'What I expected to happen:', '', 'What happened instead (include any error message):', '', 'Browser and version:', 'Device and operating system:', 'File type and approximate size (for example “PDF, 12 pages, 3 MB”):', '', 'Please do not attach confidential or private files.'];
+const SUGGEST_BODY = ['Tool or improvement I would like:', '', 'What I would use it for:', '', 'Similar tools I have seen (optional):', '', 'Please do not include confidential information.'];
 
 export const legalPages = {
   'privacy-policy': {
@@ -13,7 +16,7 @@ export const legalPages = {
     intro: `${site.name} is built so that its tools work on your own device. This policy explains, in plain language, what that means for your privacy and what information is handled when you visit the site or contact us.`,
     sections: [
       { h: 'Summary', ul: [
-        'Files you open in a tool and text you type into it are processed in your browser. They are not uploaded to our servers.',
+        'Files you open in a tool and text you type into it are processed in your browser and are not uploaded to our servers. The exceptions are the speech features, which rely on your browser and may involve its vendor’s services (see “Speech recognition and speech output”).',
         'We do not require an account, and we do not ask for your name or email address to use the tools.',
         'We do not use analytics, advertising or tracking services on the site at the moment.',
         'The only information we store in your browser is your light/dark theme choice.',
@@ -23,6 +26,7 @@ export const legalPages = {
       { h: 'How files and text are processed', p: [
         'Tools that handle images, PDFs, documents or text use features built into your browser, such as the File API, Canvas and WebAssembly, to work on your device. The tool pages and the site’s security settings (a content security policy that only allows the site to connect to its own address) are set up so that the tool code does not send your files or text to other servers.',
         'To run, some tools download their own supporting files from this website the first time you use them, for example the fonts used by Word to PDF, the model used by the background remover or the language data used for text recognition. Those are static files served by ToolHub. They do not contain your data and your data is not sent in those requests.',
+        'The speech tools are the exception to this. Speech to text uses your browser’s own speech recognition, and your browser may send your audio to its vendor’s online service, outside ToolHub’s control. Text to speech uses voices from your browser or operating system, some of which are online voices that may send the text to the vendor’s service. See “Speech recognition and speech output” below.',
         'Because processing happens on your device, closing the page ends the processing. We cannot recover a file or result for you afterwards, and we cannot see what you processed.',
       ] },
       { h: 'Local storage and cookies', p: [
@@ -34,19 +38,19 @@ export const legalPages = {
         'Copy buttons use your browser’s clipboard feature only when you press them. Colour pickers may use your browser’s eyedropper feature if it has one.',
       ] },
       { h: 'Speech recognition and speech output', p: [
-        'Speech to text uses the speech recognition feature of your browser; ToolHub does not run its own speech service. Depending on your browser and device, your browser may send audio to its vendor’s speech service for recognition. That processing is governed by the browser vendor’s privacy policy, not this one. If this matters to you, check your browser’s information or do not use the feature.',
-        'Text to speech uses voices provided by your browser or operating system, which may be installed locally or provided online by the vendor.',
+        'Speech to text uses the speech recognition feature built into your browser; ToolHub does not run its own speech service and does not receive your audio. In some browsers (for example Chrome and Edge) the recognition is performed by the browser vendor’s online service, so your audio may be sent to and processed by that vendor. That processing is governed by the browser vendor’s privacy policy, not this one, and it is not covered by the statement that files stay on your device. If this matters to you, do not use the feature, or check your browser’s documentation.',
+        'Text to speech uses voices provided by your browser or operating system. Some voices are installed on your device; others are online voices, and with those the text you want read aloud may be sent to the voice provider. ToolHub does not receive the text. Choose a local voice, where your browser lists one, if you want to avoid this.',
       ] },
       { h: 'Analytics and tracking', p: [
         'The site’s code does not include analytics, tracking pixels, session recording, advertising scripts or social media widgets, and Cloudflare Web Analytics is not enabled for this site. The site’s security settings do not permit connections to third-party servers. If we ever add analytics, we will update this policy first and, where the law requires it, ask for your consent before enabling it.',
         'Our hosting provider may collect aggregate technical and security statistics about requests to the site as part of operating its service (see “Hosting and server logs”).',
       ] },
       { h: 'Advertising', p: [
-        'There are no advertisements on the site at the moment, and no advertising code is loaded. We may consider showing ads, for example through Google AdSense, in the future to help cover running costs.',
-        'If we do, third-party vendors, including Google, may use cookies or similar technologies to serve and measure ads, and may show ads based on your previous visits to this or other websites. Where the law requires it, we will ask for your consent before loading any advertising or measurement technology, and we will update this policy before ads are switched on. You will be able to manage Google’s ad personalisation through Google’s ad settings.',
+        'There are no advertisements on the site at the moment, and no advertising code is loaded. We may consider showing ads, for example through Google AdSense, in the future to help cover running costs. This is only a possibility: no decision has been made, and nothing in this section means that ads are currently enabled.',
+        `If we do, third-party vendors, including Google, may use cookies or similar technologies to serve and measure ads, and may show ads based on your previous visits to this or other websites. Where the law requires it, we will ask for your consent before loading any advertising or measurement technology, and we will update this policy before ads are switched on. You will be able to manage Google’s ad personalisation through [Google’s ad settings](${GOOGLE_ADSETTINGS}). For more information, see [Google’s Privacy Policy](${GOOGLE_PRIVACY}) and [how Google uses data from sites that use its advertising services](${GOOGLE_ADS}).`,
       ] },
       { h: 'Hosting and server logs', p: [
-        `The site is delivered as static files by Cloudflare Pages. When you visit, your browser connects to Cloudflare’s network, which receives technical information such as your IP address, the page requested, date and time, and browser type. Cloudflare processes this to deliver the site, keep it secure and prevent abuse, under its own privacy policy. We do not receive your files from this, and we do not use this information to identify visitors.`,
+        `The site is delivered as static files by Cloudflare Pages. When you visit, your browser connects to Cloudflare’s network, which receives technical information such as your IP address, the page requested, date and time, and browser type. Cloudflare processes this to deliver the site, keep it secure and prevent abuse, under its own privacy policy (see [Cloudflare’s Privacy Policy](${CLOUDFLARE_PRIVACY})). We do not receive your files from this, and we do not use this information to identify visitors.`,
       ] },
       { h: 'Links to other websites', p: ['Some pages may link to other websites, for example a share button. Following a link takes you to a site we do not control, and its own privacy policy applies from that point.'] },
       { h: 'Contacting us by email', p: [
@@ -121,18 +125,19 @@ export const legalPages = {
       { h: 'Legal information', p: ['Generated documents, templates and information on the site are not legal advice and may not meet the requirements of your country or situation. Laws differ and change. Ask a qualified lawyer if you need advice on a legal matter.'] },
       { h: 'Calculator results are estimates', p: ['Calculators produce estimates based on the formulas and assumptions shown on each page and the values you enter. Results can differ from other tools, from official figures and from real-world outcomes because of rounding, assumptions and missing factors. Check the inputs and the result before using it.'] },
       { h: 'File conversion and editing', p: [
-        'Conversions and edits between formats, for example Word to PDF or PDF to Word, may not preserve every aspect of the original, such as fonts, layout, page breaks, tables, images, colours or special objects. The tools try to be faithful, but they are not the original application, and results can differ from what Microsoft Word, Adobe software or other programs would produce. Scanned documents contain no text unless text recognition is used, and recognised text can contain mistakes.',
+        'Conversions and edits between formats, for example Word to PDF or PDF to Word, may not preserve every aspect of the original, such as fonts, layout, page breaks, tables, images, colours or special objects. The tools try to be faithful, but they are not the original application, and results can differ from what Microsoft Word, Adobe software or other programs would produce. Some scanned PDFs already contain a hidden, searchable text layer, and tools can use that text; scans that are only images contain no text unless text recognition (OCR) is used, and recognised text can contain mistakes.',
         'Cropping, resizing, merging, splitting, rotating, signing and similar edits change the file you produce; always check the result.',
       ] },
       { h: 'Compression and quality', p: [
         'Compression can reduce quality. Depending on the method, a tool may re-encode images, lower their resolution or remove information such as embedded metadata, so the output can look worse than the original and some details cannot be restored. Image and PDF size targets are approximate, and a file may not reach the size you ask for.',
       ] },
       { h: 'Keep your originals and verify important files', p: ['Always keep a copy of your original files. Check converted, compressed or edited files, and any figures, before you submit, publish, print, sign or rely on them, especially for work, school, legal, medical, tax or financial use.'] },
-      { h: 'Generated documents', p: ['Invoices, receipts, signatures and other generated documents are templates. You are responsible for their accuracy and for meeting tax, accounting and legal requirements in your country. A signature added with a tool is an image of a signature, not a certified digital signature.'] },
+      { h: 'Generated documents', p: ['Invoices, receipts and other generated documents are templates. You are responsible for their accuracy and for meeting tax, accounting and legal requirements in your country.',
+        'The Sign PDF tool places an image of a signature on the pages you choose. The image is drawn, typed or uploaded by you. It is not a certificate-based digital signature: it does not verify who signed, does not detect later changes to the document and may not be accepted as a legally binding signature in every country or situation. Check whether the person or organisation you are sending a document to accepts this kind of signature. The Email Signature Generator only creates contact-details text or HTML for the end of an email and is not a legal signature.'] },
       { h: 'SEO and previews', p: ['SEO tools produce files, tags and previews that are approximations. Search engines decide how pages are crawled, indexed and displayed, and no tool can guarantee rankings or traffic.'] },
       { h: 'Accuracy and availability', p: ['We work to keep the tools and text accurate and up to date, but we do not guarantee that they are complete, error-free or always available. Browser and device differences can affect how a tool behaves.'] },
-      { h: 'Third-party trademarks', p: ['Product and company names mentioned on this site, such as Microsoft Word, PDF, Google and Pinterest, belong to their owners. Their use does not imply affiliation, sponsorship or endorsement.'] },
-      { h: 'Limitation of liability', p: [`To the extent permitted by law, ${site.name} and its owner are not responsible for losses that result from relying on the tools or information on this site. This does not limit any liability or consumer right that cannot be limited by law. See the [Terms of Use](/terms-of-use/) for details.`] },
+      { h: 'Third-party trademarks', p: ['Product and company names mentioned on this site, such as Microsoft Word, Adobe, Google and Pinterest, belong to their owners. Their use does not imply affiliation, sponsorship or endorsement.'] },
+      { h: 'Limitation of liability', p: [`To the extent permitted by law, ${site.name} and its owner are not liable for indirect, incidental, special or consequential loss, or for loss of data, profit, business or goodwill, that results from relying on the tools or information on this site. The tools are provided free of charge. Nothing in this disclaimer excludes or limits liability that cannot be excluded or limited by law, including liability for fraud or fraudulent misrepresentation, or for death or personal injury caused by negligence, or any consumer right that cannot be waived. See the [Terms of Use](/terms-of-use/) for the full terms.`] },
       { h: 'Contact', p: [`If you notice something wrong or unclear, please tell us through the [Contact Us](/contact/) page or at ${site.contactEmail}.`] },
     ],
   },
@@ -161,10 +166,10 @@ export const legalPages = {
         'Working in the browser also has limits. Very large files or heavy tasks can be slow or fail on devices with little memory. Results depend on your browser, and a browser-based converter is not a copy of desktop software such as Microsoft Word, so complex documents may look different after conversion. A few features rely on your browser’s own services, such as speech recognition, which may be handled by the browser’s vendor. The [Privacy Policy](/privacy-policy/) and the [Disclaimer](/disclaimer/) explain these points in more detail.',
       ] },
       { h: 'Testing and maintenance', p: [
-        'A tool is published only after it has been built and tested; tools that are not ready are held back rather than shown half-working. We run automated checks and browser tests on the site and its tools before changes are released, and we review and fix problems as they are found. Tests cannot cover every file or browser, so mistakes can still happen, which is why we recommend checking important results.',
+        'A tool is published only after it has been built and has passed our automated tests; tools that are not ready are held back rather than shown half-working. Before changes are released we run automated unit tests, automated browser tests that open each tool and check the output it produces, and automated accessibility and link checks. We fix problems as they are found. These tests cover only the files and browsers we test with, so mistakes can still happen and we do not guarantee that every tool works with every file, browser or device. That is why we recommend checking important results.',
         'The site is updated from time to time: tools are improved, fixed or added, and text is revised.',
       ] },
-      { h: 'Your feedback', p: ['Feedback helps us improve. If you find a bug, have a tool idea or notice something confusing, please tell us on the [Contact Us](/contact/) page. We read the messages we receive, although we cannot promise to act on every suggestion.'] },
+      { h: 'Your feedback', p: ['Feedback helps us improve. If you find a bug, have a tool idea or notice something confusing, please tell us on the [Contact Us](/contact/) page. We cannot promise to reply or to act on every suggestion.'] },
       { h: 'Learn more', p: ['Read our [Privacy Policy](/privacy-policy/), [Terms of Use](/terms-of-use/) and [Disclaimer](/disclaimer/), or go straight to the [All Tools](/tools/) page.'] },
     ],
   },
@@ -175,11 +180,11 @@ export const legalPages = {
     intro: `We would like to hear from you. Whether you have a question, found a bug or have an idea for a tool, send us an email at ${site.contactEmail}.`,
     sections: [
       { h: 'How to reach us', p: [`The best way to contact us is by email: ${site.contactEmail}. Choose the option below that fits your message to open a pre-filled email, or write to us in your own words.`], ul: [
-        `[General enquiry](${mail('General enquiry')}): questions about the site or its tools.`,
-        `[Report a bug](${mail('Bug report')}): something does not work as expected.`,
-        `[Suggest a tool](${mail('Tool suggestion')}): an idea for a new tool or an improvement.`,
-        `[Send feedback](${mail('Feedback')}): what works well and what could be better.`,
-        `[Privacy enquiry](${mail('Privacy enquiry')}): questions about your data or this site’s [Privacy Policy](/privacy-policy/).`,
+        `[General enquiry](${mail('General enquiry', ['Your question:', '', 'Please do not include confidential information or attach private files.'])}): questions about the site or its tools.`,
+        `[Report a bug](${mail('Bug report', BUG_BODY)}): something does not work as expected.`,
+        `[Suggest a tool](${mail('Tool suggestion', SUGGEST_BODY)}): an idea for a new tool or an improvement.`,
+        `[Send feedback](${mail('Feedback', ['Which tool or page is this about?', '', 'What works well:', '', 'What could be better:', '', 'Please do not include confidential information or attach private files.'])}): what works well and what could be better.`,
+        `[Privacy enquiry](${mail('Privacy enquiry', ['Your question or request (for example access, correction or deletion of emails you have sent us):', '', 'Please do not include confidential information or attach private files.'])}): questions about your data or this site’s [Privacy Policy](/privacy-policy/).`,
       ] },
       { h: 'Reporting a problem', p: ['The more detail you give, the faster we can find the cause. Please include:'], ul: [
         'The name of the tool, or the address (URL) of the page.',
@@ -189,7 +194,7 @@ export const legalPages = {
         'A screenshot, if it helps.',
       ] },
       { h: 'Please do not send confidential information', p: ['Do not attach private, confidential or sensitive files, or include passwords, identity numbers, financial details or other personal information in your message. Describe the problem instead; if we need an example file, we will say so, and you can send a harmless sample made for the purpose.'] },
-      { h: 'Good to know', p: ['We read the messages we receive and use them to improve the site. We are a small project and cannot promise a reply time or that every suggestion will be added. We can only help with ToolHub’s own tools and pages. For problems with your own documents or software, the tool’s page may point you to a better option.', 'How we handle emails you send is explained in the [Privacy Policy](/privacy-policy/). You can also browse all [tools](/tools/).'] },
+      { h: 'Good to know', p: ['We use the messages we receive to improve the site. We are a small project and cannot promise a reply time or that every suggestion will be added. We can only help with ToolHub’s own tools and pages. For problems with your own documents or software, the tool’s page may help, but we cannot support other software.', 'How we handle emails you send is explained in the [Privacy Policy](/privacy-policy/). You can also browse all [tools](/tools/).'] },
     ],
   },
 };

@@ -175,7 +175,8 @@ ${more.length ? `<h2 id="more-articles">More articles</h2><div class="grid grid-
 }
 
 // Legal/info pages: text is escaped first; [label](/internal-path/) and [label](mailto:...) become links; the plain contact email becomes a mailto link.
-const rich = (t) => esc(t).replace(/\[([^\]]+)\]\((\/[^)\s]*|mailto:[^)\s]*)\)/g, (_, label, url) => `<a href="${url}">${label}</a>`);
+const EXT = 'https:\\/\\/(?:policies\\.google\\.com|adssettings\\.google\\.com|www\\.cloudflare\\.com)\\/[^)\\s]*|https:\\/\\/adssettings\\.google\\.com';
+const rich = (t) => esc(t).replace(new RegExp(`\\[([^\\]]+)\\]\\((\\/[^)\\s]*|mailto:[^)\\s]*|${EXT})\\)`, 'g'), (_, label, url) => (url.startsWith('https:') ? `<a href="${url}" rel="noopener noreferrer" target="_blank">${label}</a>` : `<a href="${url}">${label}</a>`));
 const richMail = (html) => html.replace(new RegExp(`(?<![:>\\w@.-])${esc(site.contactEmail).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'), `<a href="mailto:${esc(site.contactEmail)}">${esc(site.contactEmail)}</a>`);
 const richParas = (a) => (a || []).map((t) => `<p>${richMail(rich(t))}</p>`).join('');
 const richList = (a) => (a?.length ? `<ul>${a.map((t) => `<li>${richMail(rich(t))}</li>`).join('')}</ul>` : '');
@@ -184,7 +185,8 @@ export function legalPage(key, { assets }) {
   const bc = breadcrumbs([{ name: 'Home', url: '/' }, { name: p.title, url: `/${key}/` }]);
   const upd = p.updated ? `<p class="muted"><strong>Last updated:</strong> <time datetime="${esc(p.updated)}">${esc(fmtDate(p.updated))}</time></p>` : '';
   const draft = p.draft ? `<p class="status warn">${icon('triangle-alert')}<span><strong>Draft for owner review.</strong> This text was prepared as a starting point and is not legal advice. Review it (ideally with a qualified professional) before launch.</span></p>` : '';
-  const body = `<div class="container">${bc.html}<div class="page-head"><h1>${esc(p.title)}</h1>${p.intro ? `<p class="lead muted">${richMail(rich(p.intro))}</p>` : ''}${upd}${draft}</div><div class="prose">${p.sections.map((s) => `<h2>${esc(s.h)}</h2>${richParas(s.p)}${richList(s.ul)}${richParas(s.after)}`).join('')}</div></div>`;
+  const copyBlock = `<div class="status info" style="margin-bottom:1.5rem;display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;overflow-wrap:anywhere"><span>Email: <strong id="contact-email" style="user-select:all">${esc(site.contactEmail)}</strong></span> <button type="button" class="btn btn-secondary btn-sm" data-copy-text="${esc(site.contactEmail)}">Copy email address</button> <span class="muted" role="status" aria-live="polite" data-copy-status></span></div>`;
+  const body = `<div class="container">${bc.html}<div class="page-head"><h1>${esc(p.title)}</h1>${p.intro ? `<p class="lead muted">${richMail(rich(p.intro))}</p>` : ''}${upd}${draft}</div>${key === 'contact' ? copyBlock : ''}<div class="prose">${p.sections.map((s) => `<h2>${esc(s.h)}</h2>${richParas(s.p)}${richList(s.ul)}${richParas(s.after)}`).join('')}</div></div>`;
   return page({ title: p.title, description: p.description, path: `/${key}/`, body, assets, ld: [bc.ld] });
 }
 
