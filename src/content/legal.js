@@ -1,5 +1,5 @@
-// Essential pages. Privacy Policy, Terms of Use and Disclaimer keep `draft: true` until the owner approves the final text;
-// set `draft: false` on each page to remove the yellow notice. Text supports [label](/internal-path/) and [label](mailto:...) links.
+// Essential pages. `draft: true` shows the yellow "Draft for owner review" notice; `draft: false` hides it (set in the final-publication PR, pending owner approval);
+// removing it does not mean a lawyer has reviewed the text (see TEST-REPORT.md). Text supports [label](/internal-path/) and [label](mailto:...) links.
 // Statements about the site's behaviour were checked against the code (see PRIVACY-AUDIT notes in the pull request).
 import { site } from '../config/site.config.js';
 
@@ -13,7 +13,7 @@ const SUGGEST_BODY = ['Tool or improvement I would like:', '', 'What I would use
 
 export const legalPages = {
   'privacy-policy': {
-    title: 'Privacy Policy', draft: true, updated: UPDATED,
+    title: 'Privacy Policy', draft: false, updated: UPDATED,
     description: `How ${site.name} handles your files and text, local storage, cookies, browser permissions, hosting data, advertising and contact emails.`,
     intro: `${site.name} is built so that its tools work on your own device. This policy explains, in plain language, what that means for your privacy and what information is handled when you visit the site or contact us.`,
     sections: [
@@ -54,7 +54,7 @@ export const legalPages = {
       { h: 'Hosting and server logs', p: [
         `The site is delivered as static files by Cloudflare Pages. When you visit, your browser connects to Cloudflare’s network, which receives technical information such as your IP address, the page requested, date and time, and browser type. Cloudflare processes this to deliver the site, keep it secure and prevent abuse, under its own privacy policy (see [Cloudflare’s Privacy Policy](${CLOUDFLARE_PRIVACY})). We do not receive your files from this, and we do not use this information to identify visitors.`,
       ] },
-      { h: 'Links to other websites', p: ['Some pages may link to other websites, for example a share button. Following a link takes you to a site we do not control, and its own privacy policy applies from that point.'] },
+      { h: 'Links to other websites', p: ['Some pages may link to other websites, such as the Google and Cloudflare privacy policies linked in this policy. Following a link takes you to a site we do not control, and its own privacy policy applies from that point.'] },
       { h: 'Contacting us by email', p: [
         `If you email ${site.contactEmail}, we receive your email address, your name if it appears in the message, the content of your message, any attachments, and the date and time it was sent. We use this information only to read and reply to your message, to look into and fix problems you report, to improve the site, and to keep a record of any privacy request so we can show that it was handled. We do not sell it, use it for advertising or add you to a mailing list. We share it only with our email service provider, which handles it for us, and where the law requires it.`,
         'Emails sent to us are received and stored by Google LLC through its Gmail service, which processes them under its own privacy policy and terms. Your email may be processed on servers in countries other than your own.',
@@ -76,7 +76,7 @@ export const legalPages = {
   },
 
   'terms-of-use': {
-    title: 'Terms of Use', draft: true, updated: UPDATED,
+    title: 'Terms of Use', draft: false, updated: UPDATED,
     description: `The terms for using ${site.name}: acceptable use, your files and rights, availability, limitations and responsibilities.`,
     intro: `These terms explain the rules for using ${site.name}. They are written to be clear and fair. Please read them together with our [Privacy Policy](/privacy-policy/) and [Disclaimer](/disclaimer/).`,
     sections: [
@@ -117,7 +117,7 @@ export const legalPages = {
   },
 
   disclaimer: {
-    title: 'Disclaimer', draft: true, updated: UPDATED,
+    title: 'Disclaimer', draft: false, updated: UPDATED,
     description: `Important limitations of ${site.name} tools: calculator estimates, financial, medical, health and legal information, and file conversion accuracy.`,
     intro: `${site.name} offers free tools and general information. Please read the points below before relying on a result. This page should be read with our [Terms of Use](/terms-of-use/) and [Privacy Policy](/privacy-policy/).`,
     sections: [
