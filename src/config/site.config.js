@@ -28,6 +28,6 @@ export const site = {
   },
   seo: { titleSuffix: ' | {name}', twitterCard: 'summary_large_image', locale: 'en_US' },
   copyrightStart: 2026,
-  legalLastUpdated: '2026-12-06', // legal pages are DRAFTS requiring owner review
+  legalLastUpdated: '2026-12-10', // used for sitemap lastmod of the essential pages; each page also shows its own date (src/content/legal.js)
 };
 export const siteTitle = (t) => (t ? t + site.seo.titleSuffix.replace('{name}', site.name) : `${site.name} – ${site.tagline}`);

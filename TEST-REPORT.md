@@ -17,7 +17,8 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | E2E ML tools (OCR, background remover) | `tests/e2e/ml.js` | 3 / 3 |
 | E2E layout: mobile menu at 320/375/390/414/768 px in light and dark, desktop nav, contact email links | `tests/e2e/layout.js` | 15 / 15 |
 | E2E search combobox (aria-expanded, keyboard, static markup guard on all pages, phone width) | `tests/e2e/search.js` | 4 / 4 |
-| E2E accessibility (axe-core, WCAG A/AA + best-practice; 24 pages x light/dark x 1280/390 px) | `tests/e2e/a11y.js` | 96 / 96 |
+| E2E accessibility (axe-core, WCAG A/AA + best-practice; 27 pages x light/dark x 1280/390 px) | `tests/e2e/a11y.js` | 108 / 108 |
+| E2E essential pages (metadata, canonical, indexable, links, contact copy button and mailto templates, privacy/disclaimer wording, owner identity) | `tests/e2e/essential.js` | 9 / 9 |
 | SEO audit | `npm run seo-audit` | 0 errors, 0 warnings (no thin pages, no near-duplicates above 50%, og:image files exist); see SEO-AUDIT.md |
 | Performance (local Chromium) | `npm run perf-check` | CLS 0-0.003; no heavy libraries loaded on page load; see SEO-AUDIT.md |
 | Blog featured WebP (manual, temporary published article, since removed) | build + inspect HTML and overflow at 320/390/768/1280 px | 1200 x 630 and 900 x 500 WebP: correct width/height, `og:image`, sitemap entry, no overflow; unit tests cover invalid WebP rejection |
@@ -25,7 +26,7 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | Static lint of built HTML | `npm run lint` | 126 pages, 0 errors, 0 warnings |
 | Internal link check | `npm run check-links` | 6,203 references, 0 broken |
 
-Total E2E in the current configuration: 621 / 621 (252 + 64 + 38 + 28 + 4 + 7 + 3 + 6 + 108 + 15 + 96). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
+Total E2E in the current configuration: 642 / 642 (252 + 64 + 38 + 28 + 4 + 7 + 3 + 6 + 108 + 15 + 9 + 108). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
 
 ## What "real output" means here
 Tool tests do not just check that a page renders. They feed real files and verify the downloaded bytes: images are decoded again and pixels sampled; compressed files are checked against byte targets; PDFs are re-opened with pdf.js and page counts, text and drawing operators checked; ZIPs are unzipped; a real HEIC file (created with pillow-heif) is decoded and its two colours checked; OCR is checked against text drawn into an image; the background remover is checked for an opaque subject and transparent corners. Bugs found by these tests during development were fixed (see git history).
@@ -39,6 +40,24 @@ npm run validate && npm test && npm run build && npm run lint && npm run check-l
 INCLUDE_UNTESTED=1 npm run build   # only needed while a tool is still marked Testing
 npm run test:e2e
 ```
+
+## W3C HTML validation of the five essential pages (manual, reported by the owner)
+The owner validated the pages with the W3C Nu HTML Checker on Cloudflare preview deployment `67c8219d` (commit db11b29) and reported 0 errors and 0 warnings for each:
+
+| Page | Errors | Warnings |
+|---|---|---|
+| About Us (`/about/`) | 0 | 0 |
+| Contact Us (`/contact/`) | 0 | 0 |
+| Privacy Policy (`/privacy-policy/`) | 0 | 0 |
+| Terms of Use (`/terms-of-use/`) | 0 | 0 |
+| Disclaimer (`/disclaimer/`) | 0 | 0 |
+
+These results were not produced in the automated environment (the validator is unreachable from it) and are recorded as reported by the owner.
+
+The owner then repeated the manual W3C Nu HTML Checker validation on the latest Cloudflare preview deployment (`https://765c3b4f.toolhub-5a1.pages.dev`, commit `49f5519`, which includes the later commits `3dc24bf` and `3f4ebe4`) and reported that all five essential pages passed with 0 errors and 0 warnings.
+
+## Preview indexing (manual, reported by the owner)
+The owner manually verified that the Cloudflare preview homepage returns the response header `X-Robots-Tag: noindex`. This header comes from Cloudflare's handling of preview deployments; the site's own `_headers` file does not set `X-Robots-Tag`, and the built production pages carry `<meta name="robots" content="index,follow,max-image-preview:large">`, are allowed by `robots.txt` and are listed in `sitemap.xml`.
 
 ## Word → PDF / PDF → Word engine work (branch claude/word-pdf-engine)
 Fidelity measurements against a LibreOffice reference (not Word), the docx-preview comparison and the full list of remaining differences are in `docs/WORD-PDF-ENGINE-INVESTIGATION.md`. Formatting is **not** claimed to be fully preserved; only the items covered by the automated tests above and the measured corpus results there are demonstrated. Also run: `npm run validate`, `npm run build` (124 pages, 108/110 tools published), `npm run lint` (0 errors, 0 warnings), `npm run check-links` (6,203 references, 0 broken), `npm run seo-audit` (0 errors, 0 warnings), `npm run perf-check`.

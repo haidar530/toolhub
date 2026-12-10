@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { init, run, finish, ok, out } from './harness.js';
 const axeSrc = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 await init();
-const PAGES = ['', 'tools', 'image-tools', 'contact', 'privacy-policy', 'image-compressor', 'image-background-remover', 'qr-code-generator', 'json-formatter', 'word-counter', 'merge-pdf', 'color-picker', 'bmi-calculator', 'invoice-generator', 'password-generator', 'typing-speed-test', 'image-cropper', 'image-blur-tool', 'pdf-compressor', 'split-pdf', 'barcode-generator', 'ad-revenue-calculator', 'scientific-calculator', 'image-background-color-changer'];
+const PAGES = ['', 'tools', 'image-tools', 'contact', 'about', 'terms-of-use', 'disclaimer', 'privacy-policy', 'image-compressor', 'image-background-remover', 'qr-code-generator', 'json-formatter', 'word-counter', 'merge-pdf', 'color-picker', 'bmi-calculator', 'invoice-generator', 'password-generator', 'typing-speed-test', 'image-cropper', 'image-blur-tool', 'pdf-compressor', 'split-pdf', 'barcode-generator', 'ad-revenue-calculator', 'scientific-calculator', 'image-background-color-changer'];
 const info = [];
 for (const slug of PAGES) for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 390], ['dark', 390]]) {
   await run(`axe ${theme} ${w}px`, slug, async (p) => {

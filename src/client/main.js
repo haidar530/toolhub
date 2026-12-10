@@ -107,3 +107,13 @@ if (dirInput) {
 
 // Search forms without an action (directory/category filters) must not submit.
 $$('form[role="search"]:not([action])').forEach((f) => f.addEventListener('submit', (e) => e.preventDefault()));
+
+// Contact page: "Copy email address" (progressive enhancement; the address is also selectable text and a mailto link)
+$$('[data-copy-text]').forEach((b) => b.addEventListener('click', async () => {
+  const text = b.getAttribute('data-copy-text'); const out = b.parentElement.querySelector('[data-copy-status]');
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    try { const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch { ok = false; }
+  }
+  if (out) out.textContent = ok ? 'Copied to clipboard.' : 'Could not copy automatically. Select the address and copy it.';
+}));
