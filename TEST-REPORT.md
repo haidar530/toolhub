@@ -41,5 +41,18 @@ INCLUDE_UNTESTED=1 npm run build   # only needed while a tool is still marked Te
 npm run test:e2e
 ```
 
+## W3C HTML validation of the five essential pages (manual, reported by the owner)
+The owner validated the pages with the W3C Nu HTML Checker on Cloudflare preview deployment `67c8219d` (commit db11b29) and reported 0 errors and 0 warnings for each:
+
+| Page | Errors | Warnings |
+|---|---|---|
+| About Us (`/about/`) | 0 | 0 |
+| Contact Us (`/contact/`) | 0 | 0 |
+| Privacy Policy (`/privacy-policy/`) | 0 | 0 |
+| Terms of Use (`/terms-of-use/`) | 0 | 0 |
+| Disclaimer (`/disclaimer/`) | 0 | 0 |
+
+These results were not produced in the automated environment (the validator is unreachable from it) and are recorded as reported. They apply to preview `67c8219d`, which predates later commits `3dc24bf` (copy-email button, mailto templates, wording) and `3f4ebe4` (owner identity). Those commits changed page markup on the Contact page (new copy block) and the external-link rendering on the Privacy Policy, so the five pages should be re-validated on the latest preview before final approval.
+
 ## Word → PDF / PDF → Word engine work (branch claude/word-pdf-engine)
 Fidelity measurements against a LibreOffice reference (not Word), the docx-preview comparison and the full list of remaining differences are in `docs/WORD-PDF-ENGINE-INVESTIGATION.md`. Formatting is **not** claimed to be fully preserved; only the items covered by the automated tests above and the measured corpus results there are demonstrated. Also run: `npm run validate`, `npm run build` (124 pages, 108/110 tools published), `npm run lint` (0 errors, 0 warnings), `npm run check-links` (6,203 references, 0 broken), `npm run seo-audit` (0 errors, 0 warnings), `npm run perf-check`.
