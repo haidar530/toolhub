@@ -52,7 +52,12 @@ The owner validated the pages with the W3C Nu HTML Checker on Cloudflare preview
 | Terms of Use (`/terms-of-use/`) | 0 | 0 |
 | Disclaimer (`/disclaimer/`) | 0 | 0 |
 
-These results were not produced in the automated environment (the validator is unreachable from it) and are recorded as reported. They apply to preview `67c8219d`, which predates later commits `3dc24bf` (copy-email button, mailto templates, wording) and `3f4ebe4` (owner identity). Those commits changed page markup on the Contact page (new copy block) and the external-link rendering on the Privacy Policy, so the five pages should be re-validated on the latest preview before final approval.
+These results were not produced in the automated environment (the validator is unreachable from it) and are recorded as reported by the owner.
+
+The owner then repeated the manual W3C Nu HTML Checker validation on the latest Cloudflare preview deployment (`https://765c3b4f.toolhub-5a1.pages.dev`, commit `49f5519`, which includes the later commits `3dc24bf` and `3f4ebe4`) and reported that all five essential pages passed with 0 errors and 0 warnings.
+
+## Preview indexing (manual, reported by the owner)
+The owner manually verified that the Cloudflare preview homepage returns the response header `X-Robots-Tag: noindex`. This header comes from Cloudflare's handling of preview deployments; the site's own `_headers` file does not set `X-Robots-Tag`, and the built production pages carry `<meta name="robots" content="index,follow,max-image-preview:large">`, are allowed by `robots.txt` and are listed in `sitemap.xml`.
 
 ## Word → PDF / PDF → Word engine work (branch claude/word-pdf-engine)
 Fidelity measurements against a LibreOffice reference (not Word), the docx-preview comparison and the full list of remaining differences are in `docs/WORD-PDF-ENGINE-INVESTIGATION.md`. Formatting is **not** claimed to be fully preserved; only the items covered by the automated tests above and the measured corpus results there are demonstrated. Also run: `npm run validate`, `npm run build` (124 pages, 108/110 tools published), `npm run lint` (0 errors, 0 warnings), `npm run check-links` (6,203 references, 0 broken), `npm run seo-audit` (0 errors, 0 warnings), `npm run perf-check`.
