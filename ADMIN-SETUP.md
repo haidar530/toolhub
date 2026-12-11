@@ -32,7 +32,7 @@ Pages project → **Settings → Bindings → Add** (for **Production**):
 | D1 database | `DB` | `toolhub-cms` |
 | R2 bucket (if you created one) | `MEDIA` | `toolhub-media` |
 
-Leave the **Preview** environment without bindings. Preview deployments then cannot open the admin area or show database articles (this is intentional: only production should have the data and the login).
+Leave the **Preview** environment without bindings unless you follow "Testing on the preview deployment" below. Without them, previews cannot open the admin area or show database articles (the safe default).
 
 ## Step 5: Protect the admin area with Cloudflare Access
 1. Cloudflare dashboard → **Zero Trust**. If asked, choose the **Free** plan and pick a team name, for example `toolhub`. Your team domain is then `toolhub.cloudflareaccess.com`.
@@ -100,3 +100,74 @@ If any of `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` or `ADMIN_EMAILS` is missing, `/adm
 | Dashboard says the database is not connected | The `DB` binding is missing for **Production**, or you did not redeploy. |
 | “database tables do not exist yet” | Press **Set up database** on the dashboard. |
 | Image upload says “Unsupported image” | Only JPEG, PNG, WebP, GIF and AVIF are accepted. SVG is blocked on purpose. |
+
+## Exact names used in this guide
+| Item | Production | Preview (testing) |
+|---|---|---|
+| D1 database | `toolhub-cms` | `toolhub-cms-preview` (a **separate** database, so tests never touch real content) |
+| D1 binding (variable name, exact, upper case) | `DB` | `DB` |
+| R2 bucket (optional, needs a payment method: skip) | `toolhub-media` | not used (images fall back to D1) |
+| R2 binding | `MEDIA` | not set |
+| Access application | `ToolHub admin` | `ToolHub admin (preview)` |
+
+## Variables reference
+| Name | Required | Where it comes from | Example |
+|---|---|---|---|
+| `ACCESS_TEAM_DOMAIN` | yes | Zero Trust → Settings → Custom pages / team domain | `toolhub.cloudflareaccess.com` |
+| `ACCESS_AUD` | yes | The Access application's Audience (AUD) tag. **Each Access application has its own tag**, so preview and production values differ | 64-character hex string |
+| `ADMIN_EMAILS` | yes | Comma-separated emails allowed in | `you@example.com` |
+| `SITE_URL` | no | Public origin used in canonical URLs, Open Graph and sitemap at runtime | `https://claude-blog-cms.toolhub-5a1.pages.dev` on preview |
+| `API_RATE_LIMIT_PER_MINUTE` | no (default 60) | | `60` |
+| `SITE_DOMAIN` | no, **build** variable | Changes the domain baked into the static pages at build time | `https://www.example.com` |
+`ASSETS` is provided by Pages automatically; do not create it.
+
+## Database schema
+You do **not** run SQL by hand: pressing **Set up database** in the dashboard creates everything (safe to repeat). For reference, the tables are:
+`schema_info`, `authors`, `categories`, `tags`, `media`, `media_data` (image bytes, only used without R2), `articles`, `article_tags`, `slug_history`, `api_keys` (hashes only), `rate_limits`, `audit_log` — plus indexes `idx_articles_public`, `idx_articles_category`, `idx_articles_author`, `idx_article_tags_tag`. The exact statements are in `src/cms/schema.js` (all `CREATE TABLE IF NOT EXISTS`, schema version 1).
+
+## Testing on the preview deployment (dashboard only, no paid services)
+Goal: try the whole admin on `https://claude-blog-cms.toolhub-5a1.pages.dev` with throwaway data before touching production. Everything below is free. Do **not** add an R2 bucket.
+
+**A. Create a separate preview database**
+1. Cloudflare dashboard → **Storage & Databases → D1 SQL database → Create database**.
+2. Name: `toolhub-cms-preview`. Leave the location on automatic. Create.
+
+**B. Bind it to the Preview environment only**
+1. **Workers & Pages → toolhub → Settings → Bindings → Add → D1 database**.
+2. Variable name: `DB`. Database: `toolhub-cms-preview`.
+3. Make sure the **Environment** selector (or tab) says **Preview**, not Production. Save.
+   (Pages has separate Production and Preview lists; if the page shows both, add it only to the Preview one.)
+
+**C. Protect the preview admin with Access**
+1. **Zero Trust → Access → Applications → Add an application → Self-hosted**.
+2. Name: `ToolHub admin (preview)`.
+3. Public hostname 1: domain `claude-blog-cms.toolhub-5a1.pages.dev`, path `admin`. Add hostname 2: same domain, path `api/admin`.
+   Use the **branch** address (it stays the same for every commit on this branch). The per-commit address (`xxxxxxxx.toolhub-5a1.pages.dev`) changes on every push and is not covered.
+4. Policy: **Allow**, include **Emails** = your address. Login method: **One-time PIN**. Save.
+5. Open the application → **Overview** → copy the **Application Audience (AUD) Tag**. Your team domain is shown under **Zero Trust → Settings → Custom pages** (looks like `<team>.cloudflareaccess.com`).
+6. Do not cover `api/v1` or `/blog`.
+
+**D. Add the variables to the Preview environment**
+Pages project → **Settings → Variables and Secrets → Add** (choose **Preview**):
+- `ACCESS_TEAM_DOMAIN` = your team domain (no `https://`)
+- `ACCESS_AUD` = the tag from step C5 (type: Secret)
+- `ADMIN_EMAILS` = your email
+- `SITE_URL` = `https://claude-blog-cms.toolhub-5a1.pages.dev`
+
+**E. Redeploy so the changes apply**
+Bindings and variables only reach **new** deployments. Open **Deployments**, find the latest **Preview** deployment of branch `claude/blog-cms`, **… → Retry deployment** (or push any commit to the branch).
+
+**F. Check it works**
+1. Open `https://claude-blog-cms.toolhub-5a1.pages.dev/admin/`. You should now get the Cloudflare sign-in (email → PIN), then the dashboard. The message “Admin access is not configured yet” should be gone. If it persists, one of the three Access variables is missing for **Preview**, or you did not redeploy.
+2. Press **Set up database** (once). The dashboard should then show “Image storage: database (no R2)”.
+3. **Authors & categories**: add one author and one category.
+4. **New article**: title, text, pick the author/category, **Publish**. Open `/blog/` and the article URL: the page source (View source) must contain the title, meta description, canonical, Open Graph and JSON-LD directly.
+5. Open `/sitemap-blog.xml`: the article is listed. **Unpublish** it: wait up to 5 minutes and it disappears (the article page itself returns 404 within ~60 s).
+6. Upload a small PNG in **Media** (under 1.5 MB), set it as the featured image, add alt text.
+7. Optional: **API keys → create** (scopes `articles:read`, `articles:write`), then test with the examples in `docs/CMS-API.md` from any API tool. The key is shown once.
+8. Sign out/in with a different email (or a private window with an email not in `ADMIN_EMAILS`): it must be refused.
+
+**G. When finished**
+Preview data is throwaway: leave it, or delete the database later (D1 → `toolhub-cms-preview` → Settings → Delete). Nothing here touches production. Production setup (above) is only done after you approve the merge.
+
+**Free-tier check for testing:** D1, Pages Functions and Access are all inside their free allowances for this kind of testing. The only item that asks for a card is R2, which this plan avoids.
