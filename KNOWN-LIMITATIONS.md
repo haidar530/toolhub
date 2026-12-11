@@ -42,3 +42,16 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - **Why non-Latin text becomes "?"**: pdf-lib's built-in fonts (Helvetica etc.) only cover WinAnsi (Western European) characters.
 - **What it would take**: embed a TrueType font with pdf-lib, which also needs the MIT-licensed `@pdf-lib/fontkit` package (not currently a dependency). A free candidate is **DejaVu Sans** (Bitstream Vera licence: free to embed and redistribute, keep the licence notice; about 760 KB, lazy-loadable only on the PDF-writing tools). Checked on this machine: it covers Basic Latin, Greek and Hebrew letters, and (by its published coverage) Cyrillic and unshaped Arabic; it does **not** cover CJK, Devanagari or emoji, and Arabic/Indic text would need shaping that pdf-lib does not do. Inter (SIL OFL) covers Latin/Greek/Cyrillic only.
 - **Why it was not done here**: it needs a new runtime dependency and a bundled font file, which changes the zero-cost licence inventory (LICENSES.md) and download size; installing a new package was not permitted in this environment. Recommended next step if you want it: approve `@pdf-lib/fontkit` + DejaVu Sans (Latin/Greek/Cyrillic/Hebrew) and keep the "?" disclosure for CJK/Arabic/Indic.
+
+## Blog CMS and admin dashboard
+- **Not tested against real Cloudflare services.** The environment used to build it cannot reach Cloudflare. Tests run the real Function code against real SQL (SQLite via `node:sqlite`, which D1 is built on), an in-memory R2 stand-in and a fake Cloudflare Access issuer that signs real RSA JWTs. Behaviour on the real D1/R2/Access is unverified until you complete `ADMIN-SETUP.md` and try it.
+- **Manual setup is required** (D1 database, bindings, Access application, three variables). Until then `/blog/` shows the static empty state and `/admin/` refuses everyone.
+- **R2 needs a payment method** on the Cloudflare account. Without it, images are stored in D1 (max 1.5 MB each). Paid services are not enabled by this change.
+- **Free-tier limits** apply (Functions 100k requests/day, D1 5M reads / 100k writes per day). Public blog pages are cached at the edge for 60 seconds, so a publish can take up to a minute to appear for visitors; the sitemap can lag up to 5 minutes.
+- **Editor is basic.** The rich-text editor uses the browser's built-in contenteditable commands (headings, lists, links, images, quotes, code, tables via HTML source). No collaborative editing, revision history or autosave.
+- **Backup is export-only.** The JSON export is not re-importable through the UI; restore with D1 Time Travel (30 days). Image files are not part of the JSON export.
+- **Preview deployments** have no bindings by design, so `/admin/` and database articles do not work there.
+- **Muse AI (or any other platform) compatibility is unverified.** `/api/v1` is a generic REST API; whether a given product can call it was not checked.
+- **Sitemaps are split**: `/sitemap.xml` (tools and pages, static) and `/sitemap-blog.xml` (articles, dynamic). Submit both in Search Console.
+- **W3C/HTML validation** of the new blog pages and admin dashboard has not been run (the validator is unreachable here).
+- The two existing file-based blog drafts stay unpublished and are not imported into the database.

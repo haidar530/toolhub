@@ -10,3 +10,6 @@ The site is built to move from a free `*.pages.dev` address to a custom domain w
 6. **Pinterest**: claim the new domain; existing pins to the old URLs keep working through the redirects.
 7. **AdSense**: apply with the final domain, not the temporary one. Update `ads.txt`.
 8. **Rebrand checklist**: `site.config.js`, `public/images/logo.svg`, `public/favicon.svg`, then `node scripts/make-brand-assets.mjs`, legal text, About page.
+
+## Blog CMS
+Set the build variable `SITE_DOMAIN` and the runtime variable `SITE_URL` to the new origin and redeploy (see `ADMIN-SETUP.md`). Also point the Cloudflare Access application at the new hostname and submit both `/sitemap.xml` and `/sitemap-blog.xml`.

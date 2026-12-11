@@ -6,7 +6,7 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | Suite | Command | Result |
 |---|---|---|
 | Registry validation | `npm run validate` | pass: 110 registered, 108 published, 9 categories (2 HEIC tools Blocked) |
-| Unit (Vitest) | `npm test` | 226 / 226 passed (12 files, incl. page-number ranges, incl. DOCX renderer and PDF→Word style extraction, incl. scientific calculator, JSON counts, calculator known answers, barcode validation, typing score, PDF columns) |
+| Unit (Vitest) | `npm test` | 302 / 302 passed (14 files, incl. 76 CMS tests: sanitizer/XSS, Access JWT auth, CSRF, SQL injection strings, publishing, sitemap, API keys/scopes/rate limits, media validation; incl. page-number ranges, incl. DOCX renderer and PDF→Word style extraction, incl. scientific calculator, JSON counts, calculator known answers, barcode validation, typing score, PDF columns) |
 | E2E smoke (every tool page loads, no console/CSP errors, content present) | `tests/e2e/smoke.js` | 252 / 252 |
 | E2E functional (calculators, text, SEO, business, utility, developer) | `tests/e2e/functional.js` | 64 / 64 |
 | E2E QA regression (crop preview, blur region picker, invoice, ad revenue, EAN/UPC decode, typing custom text) | `tests/e2e/qa.js` | 6 / 6 |
@@ -18,7 +18,8 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | E2E layout: mobile menu at 320/375/390/414/768 px in light and dark, desktop nav, contact email links | `tests/e2e/layout.js` | 15 / 15 |
 | E2E search combobox (aria-expanded, keyboard, static markup guard on all pages, phone width) | `tests/e2e/search.js` | 4 / 4 |
 | E2E accessibility (axe-core, WCAG A/AA + best-practice; 27 pages x light/dark x 1280/390 px) | `tests/e2e/a11y.js` | 108 / 108 |
-| E2E essential pages (metadata, canonical, indexable, links, contact copy button and mailto templates, privacy/disclaimer wording, owner identity) | `tests/e2e/essential.js` | 9 / 9 |
+| E2E essential pages (metadata, canonical, indexable, links, contact copy button and mailto templates, privacy/disclaimer wording, owner identity) | `tests/e2e/essential.js` | 10 / 10 |
+| E2E blog CMS (nav on desktop/phone/footer, empty state, admin 401, write/publish/unpublish flow with sitemap and JSON-LD, media upload, Markdown import, admin axe + phone overflow, API key lifecycle). Real Functions run in-process on node:sqlite D1 and a fake Access issuer; NOT real Cloudflare | `tests/e2e/cms.js` | 9 / 9 |
 | SEO audit | `npm run seo-audit` | 0 errors, 0 warnings (no thin pages, no near-duplicates above 50%, og:image files exist); see SEO-AUDIT.md |
 | Performance (local Chromium) | `npm run perf-check` | CLS 0-0.003; no heavy libraries loaded on page load; see SEO-AUDIT.md |
 | Blog featured WebP (manual, temporary published article, since removed) | build + inspect HTML and overflow at 320/390/768/1280 px | 1200 x 630 and 900 x 500 WebP: correct width/height, `og:image`, sitemap entry, no overflow; unit tests cover invalid WebP rejection |
@@ -26,7 +27,7 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | Static lint of built HTML | `npm run lint` | 126 pages, 0 errors, 0 warnings |
 | Internal link check | `npm run check-links` | 6,203 references, 0 broken |
 
-Total E2E in the current configuration: 642 / 642 (252 + 64 + 38 + 28 + 4 + 7 + 3 + 6 + 108 + 15 + 9 + 108). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
+Total E2E in the current configuration: 652 / 652 (252 + 64 + 38 + 28 + 7 + 3 + 6 + 108 + 15 + 4 + 10 + 9 + 108). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
 
 ## What "real output" means here
 Tool tests do not just check that a page renders. They feed real files and verify the downloaded bytes: images are decoded again and pixels sampled; compressed files are checked against byte targets; PDFs are re-opened with pdf.js and page counts, text and drawing operators checked; ZIPs are unzipped; a real HEIC file (created with pillow-heif) is decoded and its two colours checked; OCR is checked against text drawn into an image; the background remover is checked for an opaque subject and transparent corners. Bugs found by these tests during development were fixed (see git history).

@@ -11,7 +11,7 @@ export const site = {
   defaultOgImage: '/images/og-default.png', // 1200x630 (generated at build time)
   pinterestImage: '/images/pin-default.png', // 1000x1500 (2:3, generated at build time)
   // Production origin used for canonical URLs, sitemap and Open Graph. Change when a custom domain is bought.
-  domain: 'https://toolhub-5a1.pages.dev',
+  domain: (typeof process !== 'undefined' && process.env && process.env.SITE_DOMAIN) || 'https://toolhub-5a1.pages.dev', // set the SITE_DOMAIN build variable in Cloudflare Pages to change it without editing code
   contactEmail: 'frazhaidarrajpoot@gmail.com',
   social: {
     // Leave empty until real profiles exist. Empty values are not rendered.

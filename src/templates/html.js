@@ -6,7 +6,7 @@ import { ads, adsActive } from '../config/ads.config.js';
 import { categories } from '../config/categories.js';
 import { publishedInCategory } from '../config/tools.registry.js';
 
-// The Blog link is shown only when at least one article is published (set by scripts/build.js).
+// Kept for build.js compatibility: the Blog link is always shown now that the blog is served from the CMS.
 let blogLive = true;
 export const setBlogLive = (v) => { blogLive = !!v; };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +57,7 @@ export function header(current = '') {
 <nav class="nav" id="site-nav" aria-label="Main">
 <a href="/"${cur('/')}>Home</a><a href="/tools/"${cur('/tools/')}>All Tools</a>
 <div class="dropdown"><button class="nav-btn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="cat-menu">Categories <span class="chev">${icon('chevron-down')}</span></button><div class="dropdown-menu" id="cat-menu">${navCats()}</div></div>
-${blogLive ? `<a href="/blog/"${cur('/blog/')}>Blog</a>` : ''}</nav>
+<a href="/blog/"${cur('/blog/')}>Blog</a><a href="/about/"${cur('/about/')}>About</a><a href="/contact/"${cur('/contact/')}>Contact</a></nav>
 <div class="header-actions">
 <button class="icon-btn search-trigger" type="button" data-search-open aria-label="Search tools" aria-haspopup="dialog">${icon('search')}<span>Search tools</span><kbd>/</kbd></button>
 <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode"><span class="sun">${icon('sun')}</span><span class="moon">${icon('moon')}</span></button>
@@ -70,7 +70,7 @@ export function footer() {
   const socials = Object.entries(site.social).filter(([, v]) => v).map(([k, v]) => `<li><a href="${esc(v)}" rel="noopener me" target="_blank">${esc(k[0].toUpperCase() + k.slice(1))}</a></li>`).join('');
   return `<footer class="site-footer"><div class="container"><div class="footer-grid">
 <div><a class="brand" href="/"><img src="${esc(site.logo)}" alt="" width="34" height="34"><span>${esc(site.name)}</span></a><p class="muted" style="margin-top:.8rem">${esc(site.description)}</p></div>
-<div><h2>Quick links</h2><ul><li><a href="/">Home</a></li><li><a href="/tools/">All tools</a></li>${blogLive ? '<li><a href="/blog/">Blog</a></li>' : ''}<li><a href="/about/">About us</a></li><li><a href="/contact/">Contact us</a></li>${socials}</ul></div>
+<div><h2>Quick links</h2><ul><li><a href="/">Home</a></li><li><a href="/tools/">All tools</a></li><li><a href="/blog/">Blog</a></li><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact us</a></li>${socials}</ul></div>
 <div><h2>Tool categories</h2><ul>${categories.map((c) => `<li><a href="/${c.slug}/">${esc(c.name)}</a></li>`).join('')}</ul></div>
 <div><h2>Legal</h2><ul><li><a href="/privacy-policy/">Privacy Policy</a></li><li><a href="/terms-of-use/">Terms of Use</a></li><li><a href="/disclaimer/">Disclaimer</a></li></ul></div>
 </div><div class="footer-bottom">© ${site.copyrightStart} ${esc(site.name)}. All rights reserved. Tools are provided as-is for general information; see the <a href="/disclaimer/">disclaimer</a>.</div></div></footer>`;

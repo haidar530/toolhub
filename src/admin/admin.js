@@ -1,0 +1,253 @@
+// Admin dashboard (single page, hash routing). All data comes from /api/admin/*; the server re-validates and sanitizes everything.
+// No innerHTML with dynamic data except the rich-text editor surface, whose content is sanitized on the server before it is stored or shown.
+import { h } from '../client/ui.js';
+import { seoChecks, truncate } from '../cms/seo.js';
+import { slugify } from '../cms/slug.js';
+
+const root = document.getElementById('admin-root');
+const state = { tools: null, cats: null, authors: null, status: null, dirty: false };
+
+async function api(path, { method = 'GET', body, form } = {}) {
+  const headers = { 'X-Requested-With': 'toolhub-admin' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch('/api/admin' + path, { method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
+  const ct = res.headers.get('Content-Type') || '';
+  const data = ct.includes('json') ? await res.json() : await res.text();
+  if (!res.ok) { const e = new Error(data?.error || `Request failed (${res.status})`); e.details = data?.details; e.status = res.status; throw e; }
+  return data;
+}
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '–');
+const toLocalInput = (iso) => { if (!iso) return ''; const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const statusOf = (a) => (a.status === 'draft' ? 'draft' : new Date(a.published_at) > new Date() ? 'scheduled' : 'published');
+const msg = (kind, text, details) => h('div', { class: `status ${kind} adm-msg`, role: kind === 'err' ? 'alert' : 'status' }, h('span', {}, text, details?.length ? h('ul', {}, details.map((d) => h('li', {}, d))) : null));
+const field = (label, control, hint) => h('div', { class: 'field' }, h('label', {}, label, control), hint ? h('span', { class: 'hint' }, hint) : null);
+const btn = (text, onclick, cls = 'btn-secondary', extra = {}) => h('button', { type: 'button', class: `btn ${cls} btn-sm`, onclick, ...extra }, text);
+const setBusy = (b, on) => { b.disabled = on; b.setAttribute('aria-busy', String(on)); };
+function dialog(title, content, { wide } = {}) {
+  const d = h('dialog', { class: 'adm-dialog', 'aria-label': title }, h('div', { class: 'adm-bar' }, h('h2', {}, title), btn('Close', () => d.close())), content);
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); return d;
+}
+
+// ---------------------------------------------------------------- layout
+const ROUTES = [['', 'Dashboard'], ['articles', 'Articles'], ['media', 'Media'], ['people', 'Authors & categories'], ['api', 'API keys'], ['settings', 'Settings & backup']];
+function shell(active, ...content) {
+  root.replaceChildren(h('div', { class: 'adm-bar' }, h('h2', {}, 'Manage your blog'), h('div', {}, h('a', { class: 'btn btn-secondary btn-sm', href: '/blog/' }, 'View blog'))),
+    h('nav', { class: 'adm-nav', 'aria-label': 'Admin sections' }, ROUTES.map(([r, t]) => h('a', { href: '#/' + r, ...(active === r ? { 'aria-current': 'page' } : {}) }, t))), h('div', { style: { marginTop: '1rem' } }, content));
+}
+async function loadRefs(force) {
+  if (force || !state.cats) [state.cats, state.authors] = await Promise.all([api('/categories'), api('/authors')]).then(([c, a]) => [c.items, a.items]);
+  if (!state.tools) state.tools = (await api('/tools')).tools;
+}
+
+// ---------------------------------------------------------------- dashboard
+async function viewDashboard() {
+  const st = await api('/status'); state.status = st;
+  const setup = [];
+  if (!st.database) setup.push(msg('err', 'The D1 database is not connected. Follow ADMIN-SETUP.md (step “Create the database”).'));
+  else if (!st.schema) setup.push(h('div', { class: 'status warn adm-msg' }, h('span', {}, 'The database is connected but empty. '), btn('Set up database', async (e) => { setBusy(e.target, true); try { await api('/setup', { method: 'POST', body: {} }); location.reload(); } catch (x) { alert(x.message); setBusy(e.target, false); } }, 'btn-primary')));
+  if (st.storage === 'd1') setup.push(msg('warn', 'Images are stored in the database (maximum 1.5 MB each) because no R2 bucket is connected. See ADMIN-SETUP.md to connect R2 for larger images.'));
+  if (!st.database || !st.schema) return shell('', setup);
+  const d = await api('/dashboard');
+  shell('', setup, h('div', { class: 'adm-cards' }, [['Published', d.stats.published], ['Scheduled', d.stats.scheduled], ['Drafts', d.stats.drafts], ['Images', d.stats.media], ['Authors', d.stats.authors], ['API keys', d.stats.apiKeys]].map(([l, n]) => h('div', { class: 'card adm-stat' }, h('b', {}, String(n)), l))),
+    h('div', { class: 'adm-actions' }, h('a', { class: 'btn btn-primary', href: '#/articles/new' }, 'New article'), h('a', { class: 'btn btn-secondary', href: '#/articles' }, 'All articles')),
+    h('h2', {}, 'Recently edited'), articleTable(d.recent), h('h2', {}, 'Recent activity'),
+    h('ul', {}, d.audit.map((a) => h('li', {}, `${fmt(a.at)} · ${a.actor} · ${a.action} ${a.target}`))));
+}
+
+// ---------------------------------------------------------------- article list
+function articleTable(items) {
+  if (!items.length) return h('div', { class: 'empty' }, h('p', {}, 'No articles yet.'));
+  return h('div', { style: { overflowX: 'auto' } }, h('table', { class: 'adm-table' }, h('thead', {}, h('tr', {}, ['Title', 'Status', 'Category', 'Updated', ''].map((t) => h('th', {}, t)))),
+    h('tbody', {}, items.map((a) => h('tr', {}, h('td', {}, h('a', { href: `#/articles/${a.id}` }, a.title || '(untitled)'), h('div', { class: 'muted' }, `/blog/${a.slug}/`)), h('td', {}, h('span', { class: `adm-badge ${statusOf(a)}` }, statusOf(a)), a.status === 'published' ? h('div', { class: 'muted' }, fmt(a.published_at)) : null), h('td', {}, a.category?.name || '–'), h('td', {}, fmt(a.updated_at)),
+      h('td', {}, statusOf(a) === 'published' ? h('a', { href: `/blog/${a.slug}/`, target: '_blank', rel: 'noopener' }, 'View') : h('a', { href: `/api/admin/articles/${a.id}/preview`, target: '_blank', rel: 'noopener' }, 'Preview')))))));
+}
+async function viewArticles(query) {
+  await loadRefs();
+  const params = new URLSearchParams(query || ''); const f = { status: params.get('status') || 'all', q: params.get('q') || '', category: params.get('category') || '', page: params.get('page') || '1' };
+  const data = await api('/articles?' + new URLSearchParams({ ...f, perPage: '20' }));
+  const go = () => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(f)) if (v && !(k === 'status' && v === 'all') && !(k === 'page' && v === '1')) p.set(k, v); location.hash = '#/articles' + (p.toString() ? '?' + p : ''); };
+  const q = h('input', { type: 'search', value: f.q, placeholder: 'Search title, text or slug', 'aria-label': 'Search articles' });
+  const st = h('select', { 'aria-label': 'Status' }, ['all', 'draft', 'published', 'scheduled'].map((s) => h('option', { value: s, selected: s === f.status }, s === 'all' ? 'All statuses' : s)));
+  const cat = h('select', { 'aria-label': 'Category' }, h('option', { value: '' }, 'All categories'), state.cats.map((c) => h('option', { value: String(c.id), selected: String(c.id) === f.category }, c.name)));
+  shell('articles', h('div', { class: 'adm-bar' }, h('h2', {}, `Articles (${data.total})`), h('div', { class: 'adm-actions' }, h('a', { class: 'btn btn-primary', href: '#/articles/new' }, 'New article'), btn('Import Markdown / HTML', () => importDialog()))),
+    h('form', { class: 'adm-filters', role: 'search', onsubmit: (e) => { e.preventDefault(); f.q = q.value; f.status = st.value; f.category = cat.value; f.page = '1'; go(); } }, q, st, cat, h('button', { class: 'btn btn-secondary btn-sm', type: 'submit' }, 'Filter')),
+    articleTable(data.items),
+    data.pages > 1 ? h('div', { class: 'adm-actions' }, btn('Previous', () => { f.page = String(data.page - 1); go(); }, 'btn-secondary', { disabled: data.page <= 1 }), h('span', {}, `Page ${data.page} of ${data.pages}`), btn('Next', () => { f.page = String(data.page + 1); go(); }, 'btn-secondary', { disabled: data.page >= data.pages })) : null);
+}
+
+// ---------------------------------------------------------------- import
+function importDialog() {
+  const fmtSel = h('select', { 'aria-label': 'Format' }, h('option', { value: 'markdown' }, 'Markdown (front matter optional)'), h('option', { value: 'html' }, 'HTML (sanitized)'));
+  const ta = h('textarea', { rows: 14, style: { width: '100%' }, 'aria-label': 'Content to import', placeholder: '---\ntitle: My article\ndescription: Short summary\nkeyword: compress image\ntags: [images, tips]\n---\n\n# My article\n\nText…' });
+  const file = h('input', { type: 'file', accept: '.md,.markdown,.html,.htm,.txt', 'aria-label': 'Choose a file' });
+  file.addEventListener('change', async () => { const f = file.files[0]; if (!f) return; ta.value = await f.text(); fmtSel.value = /\.html?$/i.test(f.name) ? 'html' : 'markdown'; });
+  const out = h('div', {}); let d;
+  const run = (e) => async () => { setBusy(e, true); out.replaceChildren(); try { const a = await api('/import', { method: 'POST', body: { format: fmtSel.value, text: ta.value, save: true } }); location.hash = `#/articles/${a.id}`; d.close(); } catch (x) { out.replaceChildren(msg('err', x.message, x.details)); setBusy(e, false); } };
+  const go = h('button', { type: 'button', class: 'btn btn-primary', onclick: () => run(go)() }, 'Import as draft');
+  d = dialog('Import content', h('div', {}, h('p', { class: 'muted' }, 'Paste Markdown or HTML, or choose a file. Unsafe markup (scripts, styles, iframes, event handlers) is removed. Images must already be in the media library. The result is saved as a draft that you can review before publishing.'), field('Format', fmtSel), field('File', file), field('Content', ta), out, go));
+}
+
+// ---------------------------------------------------------------- editor
+const EMPTY = { id: 0, title: '', slug: '', excerpt: '', content_html: '', content_md: '', status: 'draft', published_at: null, author_id: null, category_id: null, featured_media_id: null, image_url: '', image_alt: '', seo_title: '', meta_description: '', focus_keyword: '', canonical_url: '', og_title: '', og_description: '', robots_index: 1, related_tools: [], tags: [] };
+async function viewEditor(idStr) {
+  await loadRefs(true);
+  let a = idStr === 'new' ? { ...EMPTY } : await api(`/articles/${idStr}`);
+  const origin = (state.status ||= await api('/status')).siteUrl;
+  let slugTouched = !!a.id; let sourceMode = false;
+  const inp = (key, attrs = {}) => { const i = h('input', { type: 'text', value: a[key] ?? '', ...attrs }); i.addEventListener('input', () => { a[key] = i.value; state.dirty = true; refresh(); }); return i; };
+  const title = inp('title', { maxLength: 200, 'aria-label': 'Article title', required: true });
+  const slug = inp('slug', { maxLength: 80, 'aria-label': 'URL slug' }); slug.addEventListener('input', () => { slugTouched = true; });
+  title.addEventListener('input', () => { if (!slugTouched) { slug.value = a.slug = slugify(title.value); refresh(); } });
+  const excerpt = h('textarea', { rows: 3, maxLength: 300, 'aria-label': 'Excerpt', value: a.excerpt }); excerpt.addEventListener('input', () => { a.excerpt = excerpt.value; state.dirty = true; });
+  // rich text editor
+  const ed = h('div', { class: 'adm-editor prose', contentEditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Article content', tabIndex: 0 });
+  ed.innerHTML = a.content_html; // already sanitized by the server
+  const src = h('textarea', { class: 'adm-source', hidden: true, 'aria-label': 'HTML source', spellcheck: false });
+  ed.addEventListener('input', () => { state.dirty = true; a.content_html = ed.innerHTML; refresh(); });
+  ed.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); });
+  const cmd = (c, v) => () => { ed.focus(); document.execCommand(c, false, v); a.content_html = ed.innerHTML; state.dirty = true; refresh(); };
+  const tb = (t, label, fn) => h('button', { type: 'button', 'aria-label': label, title: label, onclick: fn }, t);
+  const toolbar = h('div', { class: 'adm-toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
+    tb('B', 'Bold', cmd('bold')), tb('I', 'Italic', cmd('italic')), tb('H2', 'H2 heading', cmd('formatBlock', 'h2')), tb('H3', 'H3 heading', cmd('formatBlock', 'h3')), tb('¶', 'Paragraph', cmd('formatBlock', 'p')),
+    tb('Bulleted', 'Bulleted list', cmd('insertUnorderedList')), tb('Numbered', 'Numbered list', cmd('insertOrderedList')), tb('❝', 'Quote', cmd('formatBlock', 'blockquote')), tb('</>', 'Code block', cmd('formatBlock', 'pre')), tb('―', 'Horizontal rule', cmd('insertHorizontalRule')),
+    tb('Link', 'Insert link', () => { const sel = getSelection(); const keep = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null; const u = prompt('Link address (https://… or /tools/…):'); if (!u) return; ed.focus(); if (keep) { sel.removeAllRanges(); sel.addRange(keep); } document.execCommand('createLink', false, u); a.content_html = ed.innerHTML; state.dirty = true; refresh(); }),
+    tb('Unlink', 'Unlink', cmd('unlink')), tb('Image', 'Image from the media library', async () => { const keep = getSelection().rangeCount ? getSelection().getRangeAt(0).cloneRange() : null; const m = await pickMedia(); if (!m) return; ed.focus(); if (keep) { getSelection().removeAllRanges(); getSelection().addRange(keep); } document.execCommand('insertHTML', false, `<img src="${m.url}" alt="${(m.alt || '').replace(/"/g, '&quot;')}">`); a.content_html = ed.innerHTML; state.dirty = true; refresh(); }),
+    tb('Undo', 'Undo', cmd('undo')), tb('Redo', 'Redo', cmd('redo')), tb('Clear', 'Clear formatting', cmd('removeFormat')),
+    tb('HTML', 'Toggle HTML source', () => { sourceMode = !sourceMode; if (sourceMode) { src.value = ed.innerHTML; } else { ed.innerHTML = src.value; a.content_html = ed.innerHTML; } src.hidden = !sourceMode; ed.hidden = sourceMode; refresh(); }));
+  src.addEventListener('input', () => { a.content_html = src.value; state.dirty = true; refresh(); });
+  const content = () => (sourceMode ? src.value : ed.innerHTML);
+  // side panels
+  const select = (key, items, empty) => { const s = h('select', { 'aria-label': empty }, h('option', { value: '' }, empty), items.map((i) => h('option', { value: String(i.id), selected: a[key] === i.id }, i.name))); s.addEventListener('change', () => { a[key] = s.value ? Number(s.value) : null; state.dirty = true; }); return s; };
+  const tags = h('input', { type: 'text', value: (a.tags || []).map((t) => t.name || t).join(', '), 'aria-label': 'Tags (comma separated)', placeholder: 'images, pdf, tips' }); tags.addEventListener('input', () => { state.dirty = true; });
+  const toolBox = h('div', {}, state.tools.map((t) => { const c = h('input', { type: 'checkbox', checked: a.related_tools.includes(t.slug), 'aria-label': t.name }); c.addEventListener('change', () => { a.related_tools = c.checked ? [...a.related_tools, t.slug] : a.related_tools.filter((x) => x !== t.slug); state.dirty = true; refresh(); }); return h('label', { style: { display: 'flex', gap: '.4rem', fontSize: '.88rem' }, 'data-tool': t.name.toLowerCase() }, c, t.name); }));
+  const toolFilter = h('input', { type: 'search', placeholder: 'Filter tools…', 'aria-label': 'Filter tools' }); toolFilter.addEventListener('input', () => toolBox.querySelectorAll('label').forEach((l) => { l.hidden = !l.dataset.tool.includes(toolFilter.value.toLowerCase()); }));
+  const toolScroll = h('div', { style: { maxHeight: '220px', overflow: 'auto' } }, toolBox);
+  const img = h('div', {}); const alt = inp('image_alt', { maxLength: 200, 'aria-label': 'Image alt text' });
+  const drawImg = () => img.replaceChildren(a.image_url ? h('img', { src: a.image_url, alt: a.image_alt || '', style: { maxWidth: '100%', borderRadius: '8px' } }) : h('p', { class: 'muted' }, 'No featured image'), h('div', { class: 'adm-actions' }, btn('Choose image', async () => { const m = await pickMedia(); if (m) { a.featured_media_id = m.id; a.image_url = m.url; if (!a.image_alt) { a.image_alt = m.alt || ''; alt.value = a.image_alt; } state.dirty = true; drawImg(); refresh(); } }), a.image_url ? btn('Remove', () => { a.featured_media_id = null; a.image_url = ''; state.dirty = true; drawImg(); refresh(); }) : null));
+  drawImg();
+  const seoTitle = inp('seo_title', { maxLength: 70, 'aria-label': 'SEO title' }), metaDesc = h('textarea', { rows: 3, maxLength: 320, 'aria-label': 'Meta description', value: a.meta_description }); metaDesc.addEventListener('input', () => { a.meta_description = metaDesc.value; state.dirty = true; refresh(); });
+  const kw = inp('focus_keyword', { maxLength: 100, 'aria-label': 'Focus keyword' }), canon = inp('canonical_url', { maxLength: 500, 'aria-label': 'Canonical URL', placeholder: 'Leave empty to use the article address' });
+  const ogT = inp('og_title', { maxLength: 100, 'aria-label': 'Social title' }), ogD = h('textarea', { rows: 2, maxLength: 300, 'aria-label': 'Social description', value: a.og_description }); ogD.addEventListener('input', () => { a.og_description = ogD.value; state.dirty = true; refresh(); });
+  const robots = h('input', { type: 'checkbox', checked: a.robots_index !== 0 }); robots.addEventListener('change', () => { a.robots_index = robots.checked ? 1 : 0; state.dirty = true; });
+  const when = h('input', { type: 'datetime-local', value: toLocalInput(a.published_at), 'aria-label': 'Publication date and time' }); when.addEventListener('input', () => { state.dirty = true; });
+  const checks = h('ul', { class: 'adm-check' }); const serp = h('div', { class: 'adm-serp' }); const og = h('div', { class: 'adm-og' });
+  function refresh() {
+    const c = { ...a, content_html: content(), seo_title: a.seo_title, tags: [] };
+    checks.replaceChildren(...seoChecks(c).map((x) => h('li', { class: x.ok ? 'ok' : 'no' }, x.msg)));
+    const t = a.seo_title || a.title || 'Article title'; const d = a.meta_description || a.excerpt || 'The meta description appears here.';
+    serp.replaceChildren(h('div', { class: 'u' }, `${origin}/blog/${a.slug || 'your-article'}/`), h('div', { class: 't' }, truncate(t, 62)), h('div', { class: 'd' }, truncate(d, 158)));
+    og.replaceChildren(a.image_url ? h('img', { src: a.image_url, alt: '' }) : h('div', { class: 'muted' }, 'Default site image will be used'), h('div', {}, h('small', {}, new URL(origin).host), h('strong', {}, ' ' + truncate(a.og_title || t, 70)), h('div', { class: 'muted' }, truncate(a.og_description || d, 110))));
+  }
+  const out = h('div', {}); const statusLine = h('p', {}, h('span', { class: `adm-badge ${a.id ? statusOf(a) : 'draft'}` }, a.id ? statusOf(a) : 'new'));
+  const payload = (extra = {}) => ({ title: a.title, slug: a.slug || undefined, excerpt: a.excerpt, content_html: content(), content_md: a.content_md || '', seo_title: a.seo_title, meta_description: a.meta_description, focus_keyword: a.focus_keyword, canonical_url: a.canonical_url, og_title: a.og_title, og_description: a.og_description, robots_index: a.robots_index, image_alt: a.image_alt, author_id: a.author_id, category_id: a.category_id, featured_media_id: a.featured_media_id, related_tools: a.related_tools, tags: tags.value.split(',').map((x) => x.trim()).filter(Boolean), ...extra });
+  async function save(extra, e, done = 'Saved.') {
+    if (e) setBusy(e, true); out.replaceChildren();
+    try { const saved = a.id ? await api(`/articles/${a.id}`, { method: 'PUT', body: payload(extra) }) : await api('/articles', { method: 'POST', body: payload(extra) }); state.dirty = false; if (!a.id) { location.hash = `#/articles/${saved.id}`; return; } a = saved; out.replaceChildren(msg('ok', done)); slug.value = a.slug; when.value = toLocalInput(a.published_at); statusLine.replaceChildren(h('span', { class: `adm-badge ${statusOf(a)}` }, statusOf(a))); sync(); refresh(); }
+    catch (x) { out.replaceChildren(msg('err', x.message, x.details)); } finally { if (e) setBusy(e, false); }
+  }
+  const publishBtn = h('button', { type: 'button', class: 'btn btn-primary btn-sm' }); const unpubBtn = btn('Unpublish', (e) => save({ status: 'draft' }, e.target, 'Unpublished. It is no longer public and has left the sitemap.'));
+  const sync = () => { const live = a.status === 'published'; publishBtn.textContent = live ? 'Update live article' : when.value && new Date(when.value) > new Date() ? 'Schedule' : 'Publish'; unpubBtn.hidden = !live; };
+  publishBtn.addEventListener('click', () => { const at = when.value ? new Date(when.value).toISOString() : undefined; const future = at && new Date(at) > new Date(); if (a.status !== 'published' && !confirm(future ? `Schedule this article for ${fmt(at)}?` : 'Publish this article now? It becomes public and is added to the sitemap.')) return; save({ status: 'published', ...(at ? { published_at: at } : {}) }, publishBtn, future ? 'Scheduled.' : 'Published.'); });
+  when.addEventListener('input', sync);
+  const del = btn('Delete', async () => { if (!confirm('Delete this article permanently? This cannot be undone. (Export a backup first if unsure.)')) return; await api(`/articles/${a.id}`, { method: 'DELETE' }); state.dirty = false; location.hash = '#/articles'; }, 'btn-secondary');
+  shell('articles', h('div', { class: 'adm-bar' }, h('h2', {}, a.id ? 'Edit article' : 'New article'), h('a', { href: '#/articles' }, '← All articles')), out,
+    h('div', { class: 'adm-grid' }, h('div', {},
+      h('div', { class: 'card adm-panel' }, field('Title', title), field('URL slug', slug, `${origin}/blog/${a.slug || '…'}/`), field('Excerpt (shown on the blog list)', excerpt)),
+      h('div', { class: 'card adm-panel' }, h('h2', {}, 'Content'), toolbar, ed, src, h('div', { class: 'adm-actions', style: { marginTop: '.6rem' } }, btn('Import Markdown / HTML…', () => importIntoEditor((r) => { a.title ||= r.title; title.value = a.title; ed.innerHTML = r.content_html; a.content_html = r.content_html; a.content_md = r.content_md || ''; if (r.meta.meta_description && !a.meta_description) { a.meta_description = r.meta.meta_description; metaDesc.value = a.meta_description; } state.dirty = true; refresh(); })))),
+      h('div', { class: 'card adm-panel' }, h('h2', {}, 'SEO'), field('SEO title', seoTitle, 'Shown in search results; the site name is added automatically.'), field('Meta description', metaDesc), field('Focus keyword', kw), field('Canonical URL', canon, 'Only change this if the same article is published elsewhere first.'), h('label', { style: { display: 'flex', gap: '.5rem' } }, robots, 'Allow search engines to index this article'),
+        h('h3', {}, 'Search result preview'), serp, h('h3', {}, 'Social preview'), field('Social title', ogT), field('Social description', ogD), og, h('h3', {}, 'Checklist'), checks)),
+    h('aside', {}, h('div', { class: 'card adm-panel' }, h('h2', {}, 'Publish'), statusLine, field('Publish date and time (leave empty for now; a future time schedules it)', when), h('div', { class: 'adm-actions' }, btn('Save draft', (e) => save(a.status === 'published' ? {} : { status: 'draft' }, e.target), 'btn-secondary'), publishBtn, unpubBtn),
+        a.id ? h('p', {}, h('a', { href: `/api/admin/articles/${a.id}/preview`, target: '_blank', rel: 'noopener' }, 'Preview in a new tab'), ' · ', h('a', { href: `/api/admin/articles/${a.id}/export?format=md`, download: '' }, 'Export Markdown')) : h('p', { class: 'muted' }, 'Save the article to enable preview.'), a.id ? del : null),
+      h('div', { class: 'card adm-panel' }, h('h2', {}, 'Featured image'), img, field('Image alt text (describe the image)', alt)),
+      h('div', { class: 'card adm-panel' }, h('h2', {}, 'Organise'), field('Category', select('category_id', state.cats, 'No category')), field('Author', select('author_id', state.authors, 'No author (shows the site name)')), field('Tags', tags)),
+      h('div', { class: 'card adm-panel' }, h('h2', {}, 'Related tools'), h('p', { class: 'muted' }, 'Shown as “Try the tools” cards under the article (internal links).'), toolFilter, toolScroll))));
+  sync(); refresh();
+}
+function importIntoEditor(apply) {
+  const fmtSel = h('select', { 'aria-label': 'Format' }, h('option', { value: 'markdown' }, 'Markdown'), h('option', { value: 'html' }, 'HTML'));
+  const ta = h('textarea', { rows: 12, style: { width: '100%' }, 'aria-label': 'Content' }); const out = h('div', {}); let d;
+  const go = h('button', { type: 'button', class: 'btn btn-primary', onclick: async () => { setBusy(go, true); try { apply(await api('/import', { method: 'POST', body: { format: fmtSel.value, text: ta.value } })); d.close(); } catch (x) { out.replaceChildren(msg('err', x.message, x.details)); setBusy(go, false); } } }, 'Replace the article content');
+  d = dialog('Import into this article', h('div', {}, h('p', { class: 'muted' }, 'This replaces the current content. Unsafe markup is removed.'), field('Format', fmtSel), field('Content', ta), out, go));
+}
+
+// ---------------------------------------------------------------- media
+function pickMedia() {
+  return new Promise((resolve) => {
+    const holder = h('div', {}); let chosen = null; const d = dialog('Media library', holder);
+    d.addEventListener('close', () => resolve(chosen));
+    mediaGrid(holder, (m) => { chosen = m; d.close(); });
+  });
+}
+async function mediaGrid(holder, onPick) {
+  const q = h('input', { type: 'search', placeholder: 'Search images', 'aria-label': 'Search images' }); const grid = h('div', { class: 'adm-media' }); const out = h('div', {});
+  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif,image/avif', 'aria-label': 'Upload image' }); const altIn = h('input', { type: 'text', placeholder: 'Alt text for the new image', 'aria-label': 'Alt text for the new image', maxLength: 200 });
+  async function load() {
+    try {
+      const r = await api('/media?q=' + encodeURIComponent(q.value));
+      grid.replaceChildren(...(r.items.length ? r.items.map((m) => { const fig = h('figure', { ...(onPick ? { class: 'pick', tabIndex: 0, role: 'button', 'aria-label': `Use ${m.filename}` } : {}) }, h('img', { src: m.url, alt: m.alt || '', loading: 'lazy' }), h('figcaption', {}, m.filename, h('div', { class: 'muted' }, m.alt || 'No alt text')));
+        if (onPick) { fig.addEventListener('click', () => onPick(m)); fig.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(m); } }); }
+        else fig.append(h('div', { class: 'adm-actions', style: { padding: '0 .5rem .5rem' } }, btn('Alt text', async () => { const v = prompt('Alt text:', m.alt || ''); if (v === null) return; await api(`/media/${m.id}`, { method: 'PUT', body: { alt: v } }); load(); }), btn('Copy URL', () => navigator.clipboard?.writeText(m.url)), btn('Delete', async () => { if (!confirm('Delete this image?')) return; try { await api(`/media/${m.id}`, { method: 'DELETE' }); load(); } catch (x) { alert(x.message); } })));
+        return fig; }) : [h('p', { class: 'muted' }, 'No images yet. Upload one above.')]));
+    } catch (x) { out.replaceChildren(msg('err', x.message)); }
+  }
+  const up = h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: async () => { if (!file.files[0]) { out.replaceChildren(msg('warn', 'Choose an image file first.')); return; } setBusy(up, true); const fd = new FormData(); fd.append('file', file.files[0]); fd.append('alt', altIn.value); try { await api('/media', { method: 'POST', form: fd }); file.value = ''; altIn.value = ''; out.replaceChildren(msg('ok', 'Uploaded.')); await load(); } catch (x) { out.replaceChildren(msg('err', x.message)); } setBusy(up, false); } }, 'Upload');
+  q.addEventListener('input', () => { clearTimeout(q._t); q._t = setTimeout(load, 250); });
+  holder.replaceChildren(h('div', { class: 'adm-filters' }, file, altIn, up), h('p', { class: 'muted' }, 'JPEG, PNG, WebP, GIF or AVIF, up to 5 MB with R2 (1.5 MB without). SVG is not accepted.'), out, q, grid); load();
+}
+async function viewMedia() { const holder = h('div', {}); shell('media', h('h2', {}, 'Media library'), holder); mediaGrid(holder, null); }
+
+// ---------------------------------------------------------------- authors / categories
+async function viewPeople() {
+  await loadRefs(true);
+  const sect = (kind, label, items, fields) => {
+    const rows = items.map((i) => h('tr', {}, h('td', {}, i.name, h('div', { class: 'muted' }, i.slug)), h('td', { class: 'num' }, String(i.article_count ?? 0)), h('td', {}, btn('Edit', () => form(kind, label, fields, i)), ' ', btn('Delete', async () => { if (!confirm(`Delete ${label} “${i.name}”? Articles keep existing but lose this ${label}.`)) return; await api(`/${kind}/${i.id}`, { method: 'DELETE' }); viewPeople(); }))));
+    return h('div', { class: 'card adm-panel' }, h('div', { class: 'adm-bar' }, h('h2', {}, kind === 'authors' ? 'Authors' : 'Categories'), btn(`Add ${label}`, () => form(kind, label, fields, null), 'btn-primary')), items.length ? h('table', { class: 'adm-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', { class: 'num' }, 'Articles'), h('th', {}, ''))), h('tbody', {}, rows)) : h('p', { class: 'muted' }, `No ${kind} yet.`));
+  };
+  const form = (kind, label, fields, item) => {
+    const inputs = Object.fromEntries(fields.map(([k, l, area]) => [k, area ? h('textarea', { rows: 3, value: item?.[k] || '', 'aria-label': l }) : h('input', { type: 'text', value: item?.[k] || '', 'aria-label': l })])); const out = h('div', {}); let d;
+    const save = h('button', { type: 'button', class: 'btn btn-primary', onclick: async () => { try { await api(item ? `/${kind}/${item.id}` : `/${kind}`, { method: item ? 'PUT' : 'POST', body: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value])) }); d.close(); viewPeople(); } catch (x) { out.replaceChildren(msg('err', x.message, x.details)); } } }, 'Save');
+    d = dialog(`${item ? 'Edit' : 'Add'} ${label}`, h('div', {}, fields.map(([k, l]) => field(l, inputs[k])), out, save));
+  };
+  shell('people', sect('authors', 'author', state.authors, [['name', 'Name'], ['slug', 'URL name (optional)'], ['bio', 'Short bio (shown under articles)', true], ['website', 'Website (https://…)']]), sect('categories', 'category', state.cats, [['name', 'Name'], ['slug', 'URL name (optional)'], ['description', 'Description', true]]));
+}
+
+// ---------------------------------------------------------------- API keys
+async function viewApi() {
+  const d = await api('/api-keys'); const out = h('div', {});
+  const name = h('input', { type: 'text', maxLength: 80, 'aria-label': 'Key name', placeholder: 'e.g. Muse AI drafts' });
+  const boxes = d.scopes.map((s) => ({ s, c: h('input', { type: 'checkbox', checked: s === 'articles:read' || s === 'articles:write', 'aria-label': s }) }));
+  const make = h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: async () => { setBusy(make, true); try { const k = await api('/api-keys', { method: 'POST', body: { name: name.value, scopes: boxes.filter((b) => b.c.checked).map((b) => b.s) } }); out.replaceChildren(h('div', { class: 'status warn adm-msg' }, h('span', {}, h('strong', {}, 'Copy this key now. '), 'It is shown only once and cannot be recovered.', h('div', { class: 'adm-token' }, k.token), btn('Copy', () => navigator.clipboard?.writeText(k.token))))); setTimeout(() => {}, 0); load2(); } catch (x) { out.replaceChildren(msg('err', x.message, x.details)); } setBusy(make, false); } }, 'Create key');
+  const list = h('div', {}); async function load2() { const r = await api('/api-keys'); list.replaceChildren(r.items.length ? h('table', { class: 'adm-table' }, h('thead', {}, h('tr', {}, ['Name', 'Prefix', 'Scopes', 'Last used', ''].map((t) => h('th', {}, t)))), h('tbody', {}, r.items.map((k) => h('tr', {}, h('td', {}, k.name), h('td', {}, 'thk_' + k.prefix), h('td', {}, k.scopes.join(', ')), h('td', {}, k.revoked_at ? 'Revoked' : fmt(k.last_used_at)), h('td', {}, k.revoked_at ? '' : btn('Revoke', async () => { if (confirm(`Revoke “${k.name}”? Software using it stops working immediately.`)) { await api(`/api-keys/${k.id}`, { method: 'DELETE' }); load2(); } })))))) : h('p', { class: 'muted' }, 'No keys yet.')); }
+  shell('api', h('h2', {}, 'API keys'), h('p', { class: 'muted' }, 'Keys let external SEO or writing tools talk to the REST API (see docs/CMS-API.md). Give each tool its own key with only the scopes it needs; revoke a key at any time. Publishing needs the “articles:publish” scope.'),
+    h('div', { class: 'card adm-panel' }, field('Name', name), h('fieldset', {}, h('legend', {}, 'Scopes'), boxes.map(({ s, c }) => h('label', { style: { display: 'flex', gap: '.4rem' } }, c, s))), make, out), h('div', { class: 'card adm-panel' }, h('h2', {}, 'Existing keys'), list)); load2();
+}
+
+// ---------------------------------------------------------------- settings
+async function viewSettings() {
+  const st = await api('/status'); const out = h('div', {});
+  shell('settings', h('h2', {}, 'Settings & backup'),
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Connection status'), h('ul', {}, h('li', {}, `Admin sign-in (Cloudflare Access): ${st.access ? 'configured' : 'NOT configured'}`), h('li', {}, `Database (D1): ${st.database ? (st.schema ? 'connected and set up' : 'connected, tables missing') : 'not connected'}`), h('li', {}, `Image storage: ${st.storage === 'r2' ? 'R2 bucket (up to 5 MB per image)' : st.storage === 'd1' ? 'database fallback (up to 1.5 MB per image; R2 not connected)' : 'not available'}`), h('li', {}, `Site address used in links and the sitemap: ${st.siteUrl}`), h('li', {}, `API rate limit: ${st.apiRateLimit} requests per minute per key`)),
+      st.database ? btn('Set up / update database', async () => { try { await api('/setup', { method: 'POST', body: {} }); out.replaceChildren(msg('ok', 'Database is ready.')); } catch (x) { out.replaceChildren(msg('err', x.message)); } }, 'btn-primary') : null, out),
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Backup and export'), h('p', {}, 'Download all articles, categories, tags, authors and the media list as one JSON file. API key hashes are never included. Images stay in R2; download them from the media library if needed.'), h('a', { class: 'btn btn-secondary', href: '/api/admin/export', download: '' }, 'Download full backup (JSON)'),
+      h('p', { class: 'muted' }, 'Cloudflare D1 also keeps 30 days of point-in-time history (Time Travel) that you can restore from the Cloudflare dashboard.')),
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Sitemaps'), h('p', {}, 'The blog sitemap is generated live from the published articles and updates automatically when you publish, edit or unpublish:'), h('p', {}, h('a', { href: '/sitemap-blog.xml', target: '_blank', rel: 'noopener' }, `${st.siteUrl}/sitemap-blog.xml`))));
+}
+
+// ---------------------------------------------------------------- router
+async function render() {
+  const hash = location.hash.replace(/^#\/?/, ''); const [pathPart, query] = hash.split('?'); const parts = pathPart.split('/').filter(Boolean);
+  try {
+    if (!parts.length) await viewDashboard();
+    else if (parts[0] === 'articles' && parts[1]) await viewEditor(parts[1]);
+    else if (parts[0] === 'articles') await viewArticles(query);
+    else if (parts[0] === 'media') await viewMedia();
+    else if (parts[0] === 'people') await viewPeople();
+    else if (parts[0] === 'api') await viewApi();
+    else if (parts[0] === 'settings') await viewSettings();
+    else await viewDashboard();
+  } catch (e) { shell('', msg('err', e.message, e.details)); }
+}
+let lastHash = location.hash;
+window.addEventListener('hashchange', () => { if (state.dirty && !confirm('You have unsaved changes. Leave this page?')) { history.replaceState(null, '', lastHash || '#/'); return; } state.dirty = false; lastHash = location.hash; render(); });
+window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+render();
