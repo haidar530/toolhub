@@ -33,13 +33,14 @@ fs.writeFileSync(path.join(root, 'src/client/tool-map.generated.js'),
 // 2. bundle
 const common = { bundle: true, minify: !process.env.NO_MIN, sourcemap: false, target: ['es2021', 'chrome100', 'safari15', 'firefox100'], logLevel: 'warning', legalComments: 'none' };
 const res = await esbuild.build({
-  ...common, entryPoints: { main: 'src/client/main.js', 'tool-page': 'src/client/tool-page.js', site: 'src/styles/index.css' },
+  ...common, entryPoints: { main: 'src/client/main.js', 'tool-page': 'src/client/tool-page.js', site: 'src/styles/index.css', admin: 'src/admin/admin.js', 'admin-ui': 'src/admin/admin.css' },
   outdir: path.join(dist, 'assets'), format: 'esm', splitting: true, entryNames: '[name]-[hash]', chunkNames: 'chunks/[name]-[hash]', assetNames: 'media/[name]-[hash]',
   metafile: true, loader: { '.wasm': 'file', '.woff2': 'file', '.mjs': 'js' }, define: { 'process.env.NODE_ENV': '"production"' },
 });
 const out = Object.entries(res.metafile.outputs).filter(([, o]) => o.entryPoint);
 const find = (n, ext) => { const e = out.find(([f, o]) => o.entryPoint.endsWith(n) && f.endsWith(ext)); return '/' + path.relative(dist, path.resolve(root, e[0])).replace(/\\/g, '/'); };
 const assets = { css: find('index.css', '.css'), main: find('main.js', '.js'), toolPage: find('tool-page.js', '.js') };
+const adminAssets = { js: find('admin.js', '.js'), css: find('admin.css', '.css') };
 // workers (classic scripts with stable names)
 for (const w of fs.readdirSync(path.join(root, 'src/workers')).filter((f) => f.endsWith('.js'))) {
   await esbuild.build({ ...common, entryPoints: [path.join(root, 'src/workers', w)], outfile: path.join(dist, 'assets', w), format: 'iife' });
@@ -76,14 +77,35 @@ for (const a of arts) emit(`/blog/${a.slug}/`, P.articlePage(a, ctx), { sitemap:
 for (const k of Object.keys(legalPages)) emit(`/${k}/`, P.legalPage(k, ctx));
 write('404.html', P.notFoundPage(ctx));
 
+// 3b. CMS: page shell for server-rendered blog pages (Pages Functions fill the @@TOKENS@@), tool list, and the private admin dashboard page.
+{
+  const S = { title: 'ZZTITLEZZ', desc: 'ZZDESCZZ', canon: 'https://zzcanon.invalid/c', img: 'https://zzimage.invalid/i.png' };
+  let shell = P.cmsShell({ assets, S });
+  const fullTitle = shell.match(/<title>([^<]*)<\/title>/)[1];
+  const titleTemplate = fullTitle.replace('ZZTITLEZZ', '%s');
+  const rx = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  shell = shell.replace(new RegExp(`(<title>)${rx(fullTitle)}(</title>)`), '$1@@TITLE@@$2')
+    .replace(new RegExp(`(<meta (?:property="og:title"|name="twitter:title") content=")${rx(fullTitle)}(")`, 'g'), '$1@@OGTITLE@@$2')
+    .replace(/(<meta name="description" content=")ZZDESCZZ(")/, '$1@@DESC@@$2').replace(/(<meta (?:property="og:description"|name="twitter:description") content=")ZZDESCZZ(")/g, '$1@@OGDESC@@$2')
+    .replaceAll('https://zzcanon.invalid/c', '@@CANON@@').replaceAll('https://zzimage.invalid/i.png', '@@IMAGE@@').replaceAll('ZZALTZZ', '@@ALT@@').replaceAll('ZZOGTYPEZZ', '@@OGTYPE@@')
+    .replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="@@ROBOTS@@">').replaceAll('ZZEXTRAZZ', '@@EXTRA@@').replaceAll('ZZBODYZZ', '@@BODY@@');
+  for (const t of ['@@TITLE@@', '@@OGTITLE@@', '@@DESC@@', '@@OGDESC@@', '@@CANON@@', '@@IMAGE@@', '@@ALT@@', '@@OGTYPE@@', '@@ROBOTS@@', '@@EXTRA@@', '@@BODY@@']) if (!shell.includes(t)) throw new Error('CMS shell is missing token ' + t);
+  if (/ZZ[A-Z]+ZZ|zz(canon|image)\.invalid/.test(shell)) throw new Error('CMS shell still contains a placeholder');
+  write('_cms/site.json', JSON.stringify({ name: site.name, domain: site.domain, logo: site.logo, defaultOgImage: site.defaultOgImage, titleTemplate, toolCount: pub.length, shell,
+    tools: pub.map((t) => ({ slug: t.slug, name: t.name, url: t.url, category: t.category, description: t.description })) }));
+  write('admin/index.html', P.adminPage({ assets, adminAssets }));
+}
+
 // 4. search index, sitemap, robots, ads.txt, headers
 write('search-index.json', JSON.stringify(pub.map((t) => ({ name: t.name, url: t.url, category: categoryById[t.category].name, description: t.description, keywords: t.keywords }))));
 const lm = site.legalLastUpdated;
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${esc(abs(p.url))}</loc>${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
-write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${abs('/sitemap.xml')}\n`);
+write('robots.txt', `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${abs('/sitemap.xml')}\nSitemap: ${abs('/sitemap-blog.xml')}\n`);
 if (adsActive() && ads.adsTxt) write('ads.txt', ads.adsTxt + '\n');
 const hash = crypto.createHash('sha256').update(themeBootScript).digest('base64');
 const csp = [`default-src 'self'`, `script-src 'self' 'sha256-${hash}' 'wasm-unsafe-eval'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `media-src 'self' blob: data:`, `font-src 'self'`, `connect-src 'self' blob: data:`, `worker-src 'self' blob:`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');
 const headers = fs.readFileSync(path.join(root, 'public/_headers'), 'utf8').replace('__CSP__', csp);
 write('_headers', headers);
+// Pages Functions responses do not get _headers, so the CMS adds the same security headers itself (read from _cms/site.json).
+{ const f = path.join(dist, '_cms/site.json'); const j = JSON.parse(fs.readFileSync(f, 'utf8')); j.responseHeaders = { 'Content-Security-Policy': csp, 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()', 'Cross-Origin-Opener-Policy': 'same-origin' }; fs.writeFileSync(f, JSON.stringify(j)); }
 console.log(`Built ${pages.length} indexable pages (${pub.length}/110 tools published) in ${Date.now() - t0} ms -> dist/`);

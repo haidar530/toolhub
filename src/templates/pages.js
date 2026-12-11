@@ -194,3 +194,12 @@ export function notFoundPage({ assets }) {
   const body = `<div class="container"><div class="page-head" style="text-align:center;padding:4rem 0"><h1>Page not found</h1><p class="lead" style="margin:0 auto 1.5rem">The page you are looking for does not exist or has moved.</p><div class="actions" style="justify-content:center"><a class="btn btn-primary" href="/">Go to homepage</a><a class="btn btn-secondary" href="/tools/">Browse all tools</a></div></div></div>`;
   return page({ title: 'Page not found', description: 'The page you requested could not be found.', path: '/404.html', body, assets, noindex: true });
 }
+
+// ---- CMS: page shell (header, footer, CSS) that Pages Functions fill with blog content, and the admin dashboard page.
+export function cmsShell({ assets, S }) {
+  return page({ title: S.title, description: S.desc, path: '/blog/', body: 'ZZBODYZZ', assets, current: '/blog/', ld: [], ogType: 'ZZOGTYPEZZ', canonical: S.canon, extraHead: 'ZZEXTRAZZ', og: { image: S.img, imageAlt: 'ZZALTZZ' } });
+}
+export function adminPage({ assets, adminAssets }) {
+  const body = `<div class="container admin-wrap"><h1>Admin dashboard</h1><div id="admin-root" aria-live="polite"><p class="muted">Loading the dashboard…</p></div><noscript><p class="status warn">The dashboard needs JavaScript.</p></noscript></div>`;
+  return page({ title: 'Admin dashboard', description: 'Private administration area.', path: '/admin/', body, assets: { ...assets, extraScripts: [adminAssets.js] }, noindex: true, extraHead: `<link rel="stylesheet" href="${adminAssets.css}">` });
+}

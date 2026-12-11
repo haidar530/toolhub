@@ -1,0 +1,135 @@
+// End-to-end test of the blog CMS in a real browser. The Cloudflare Pages Functions are run in-process (Node) against a real SQL
+// database (node:sqlite) and in-memory R2, in front of the real built site (dist/), with the real CSP header applied.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { pw, dist, record, results } from './lib.js';
+import { makeEnv, PNG } from '../helpers/cms-env.js';
+import { handleAdminApi, adminGate } from '../../src/cms/adminApi.js';
+import { handlePublicApi } from '../../src/cms/publicApi.js';
+import { blogResponse } from '../../src/cms/blog.js';
+import { blogSitemap } from '../../src/cms/sitemap.js';
+import { serveMedia } from '../../src/cms/media.js';
+import { serve } from '../../scripts/serve.js';
+const require = createRequire(import.meta.url);
+const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'output');
+const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
+const eq = (a, b, m = '') => { if (a !== b) throw new Error(`${m} expected ${JSON.stringify(b)} but got ${JSON.stringify(a)}`); };
+const PORT = Number(process.env.CMS_E2E_PORT || 4410);
+
+const T = await makeEnv(); const adminToken = await T.access.sign();
+// ASSETS = the built site (so the CMS uses the real page shell with the real header, footer and CSS).
+const staticServer = await serve(dist, PORT + 1);
+T.env.ASSETS = { fetch: async (req) => { const r = await fetch(`http://localhost:${PORT + 1}${new URL(typeof req === 'string' ? req : req.url).pathname}`); return r; } };
+const cspHeader = (fs.readFileSync(path.join(dist, '_headers'), 'utf8').match(/Content-Security-Policy: (.*)/) || [])[1];
+const server = http.createServer(async (nreq, nres) => {
+  const url = new URL(nreq.url, `http://localhost:${PORT}`); const chunks = []; for await (const c of nreq) chunks.push(c);
+  const headers = new Headers(); for (const [k, v] of Object.entries(nreq.headers)) headers.set(k, String(v));
+  headers.set('host', url.host);
+  const anon = nreq.headers['x-test-anon'] === '1' || url.searchParams.get('anon') === '1';
+  if (!anon && (url.pathname.startsWith('/admin') || url.pathname.startsWith('/api/admin'))) headers.set('Cf-Access-Jwt-Assertion', adminToken);
+  const body = chunks.length && !['GET', 'HEAD'].includes(nreq.method) ? Buffer.concat(chunks) : undefined;
+  const req = new Request(`http://localhost:${PORT}${nreq.url}`, { method: nreq.method, headers, body });
+  // Origin must look same-origin to the CSRF check: the browser sends Origin matching the host already.
+  const deps = { fetchFn: T.access.fetchFn };
+  let res;
+  try {
+    const env = { ...T.env, SITE_URL: `http://localhost:${PORT}` };
+    if (url.pathname.startsWith('/api/admin')) res = await handleAdminApi(req, env, deps);
+    else if (url.pathname.startsWith('/api/v1')) res = await handlePublicApi(req, env);
+    else if (url.pathname === '/sitemap-blog.xml') res = await blogSitemap(req, env);
+    else if (url.pathname.startsWith('/media/')) res = await serveMedia(req, env, url.pathname.slice(7));
+    else if (url.pathname.startsWith('/blog')) res = await blogResponse(req, env);
+    else if (url.pathname.startsWith('/admin')) { const denied = await adminGate(req, env, deps); res = denied || await fetch(`http://localhost:${PORT + 1}${url.pathname}`); }
+    else res = await fetch(`http://localhost:${PORT + 1}${url.pathname}`);
+  } catch (e) { res = new Response('server error: ' + e.message, { status: 500 }); }
+  const h = Object.fromEntries(res.headers); delete h['content-encoding']; delete h['content-length']; if (cspHeader) h['content-security-policy'] ||= cspHeader;
+  nres.writeHead(res.status, h); nres.end(Buffer.from(await res.arrayBuffer()));
+});
+await new Promise((r) => server.listen(PORT, r));
+const base = `http://localhost:${PORT}`;
+const browser = await pw.chromium.launch({ args: ['--no-sandbox'] });
+async function test(name, fn, { viewport = { width: 1280, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport, acceptDownloads: true }); const page = await context.newPage(); const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/status of (415|401)/.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('dialog', (d) => d.accept()); // confirm() prompts
+  try { await fn(page, context); if (errors.length) throw new Error('runtime errors: ' + errors.join(' | ').slice(0, 300)); record('cms: ' + name, true); } catch (e) { record('cms: ' + name, false, String(e.message).split('\n')[0].slice(0, 300)); }
+  await context.close();
+}
+const axe = async (p) => { await p.evaluate(axeSrc); return (await p.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0].target}`))); };
+
+await test('navigation shows Blog, About and Contact on desktop and in the footer', async (p) => {
+  await p.goto(base + '/'); const nav = await p.locator('#site-nav > a').allInnerTexts(); for (const l of ['Home', 'All Tools', 'Blog', 'About', 'Contact']) ok(nav.includes(l), `desktop nav has ${l}: ${nav}`);
+  const foot = await p.locator('footer a').evaluateAll((as) => as.map((a) => a.getAttribute('href'))); for (const l of ['/blog/', '/about/', '/contact/', '/privacy-policy/', '/terms-of-use/', '/disclaimer/', '/tools/']) ok(foot.includes(l), `footer has ${l}`);
+  ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no horizontal overflow at 1280');
+  await p.setViewportSize({ width: 1024, height: 800 }); ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no overflow at 1024');
+});
+await test('navigation on a phone: the same links are in the mobile menu', async (p) => {
+  await p.goto(base + '/'); await p.click('[data-menu-toggle]'); const nav = await p.locator('#site-nav a').allInnerTexts(); for (const l of ['Blog', 'About', 'Contact']) ok(nav.some((t) => t.trim() === l), `mobile menu has ${l}`);
+  await p.locator('#site-nav a', { hasText: /^Blog$/ }).click(); await p.waitForURL('**/blog/'); ok(await p.locator('h1').innerText() === 'Blog', 'blog page opens');
+}, { viewport: { width: 390, height: 800 } });
+await test('empty blog shows a professional empty state and is noindex', async (p) => {
+  await p.goto(base + '/blog/'); ok((await p.locator('.empty').innerText()).includes('No articles published yet'), 'empty state'); eq(await p.locator('meta[name=robots]').getAttribute('content'), 'noindex,follow'); ok((await p.locator('.breadcrumbs').innerText()).includes('Blog'), 'breadcrumbs');
+  eq((await axe(p)).join(), '', 'axe');
+});
+await test('admin is not reachable without signing in', async (p) => {
+  const r = await p.request.get(base + '/admin/', { headers: { 'x-test-anon': '1' } }); eq(r.status(), 401); ok((await r.text()).includes('Sign-in required'));
+  const a = await p.request.get(base + '/api/admin/articles', { headers: { 'x-test-anon': '1' } }); eq(a.status(), 401);
+  const w = await p.request.post(base + '/api/admin/articles', { headers: { 'x-test-anon': '1', 'X-Requested-With': 'toolhub-admin' }, data: { title: 'x' } }); eq(w.status(), 401);
+});
+let slug;
+await test('admin: write, save, publish an article with the rich text editor', async (p, ctx) => {
+  await p.goto(base + '/admin/'); await p.locator('h2', { hasText: 'Manage your blog' }).waitFor(); eq(await p.locator('meta[name=robots]').getAttribute('content'), 'noindex,nofollow');
+  await p.getByRole('button', { name: 'Set up database' }).waitFor({ timeout: 2000 }).catch(() => {}); // already set up by the test env
+  await p.goto(base + '/admin/#/articles/new'); await p.getByLabel('Article title').fill('Compress images for the web');
+  eq(await p.getByLabel('URL slug').inputValue(), 'compress-images-for-the-web', 'slug is generated from the title');
+  const ed = p.getByLabel('Article content'); await ed.click(); await p.keyboard.type('Use the image compressor to shrink photos before you upload them. ' + 'This sentence adds enough words to the article body. '.repeat(8));
+  await p.keyboard.press('Control+A'); await p.getByRole('button', { name: 'Bold' }).click(); await p.keyboard.press('End');
+  await p.getByLabel('SEO title').fill('Compress Images for the Web: A Short Guide'); await p.getByLabel('Meta description').fill('Learn how to compress images for faster pages with the free ToolHub image compressor, step by step.'); await p.getByLabel('Focus keyword').fill('compress images');
+  await p.getByLabel('Filter tools').fill('compressor'); await p.getByLabel('Image Compressor', { exact: true }).check();
+  await p.getByLabel('Tags (comma separated)').fill('images, performance');
+  ok((await p.locator('.adm-serp .u').innerText()).endsWith('/blog/compress-images-for-the-web/'), 'search preview shows the URL');
+  await p.getByRole('button', { name: 'Save draft' }).click(); await p.waitForURL(/#\/articles\/\d+$/); await p.locator('.adm-badge.draft').waitFor();
+  ok((await p.request.get(base + '/blog/compress-images-for-the-web/')).status() === 404, 'draft is not public');
+  await p.getByRole('button', { name: 'Publish', exact: true }).click(); await p.locator('.status.ok', { hasText: 'Published' }).waitFor(); slug = await p.getByLabel('URL slug').inputValue();
+  const pub = await ctx.newPage(); await pub.goto(`${base}/blog/${slug}/`); eq(await pub.locator('h1').innerText(), 'Compress images for the web');
+  eq(await pub.title(), 'Compress Images for the Web: A Short Guide | ToolHub'); eq(await pub.locator('link[rel=canonical]').getAttribute('href'), `${base}/blog/${slug}/`);
+  ok((await pub.locator('.article-body strong').count()) >= 1, 'bold text saved'); ok(await pub.locator('a[href*="image-compressor"]').count() >= 1, 'internal tool link'); ok((await pub.locator('.breadcrumbs').innerText()).includes('Compress images'), 'breadcrumbs');
+  const ld = await pub.locator('script[type="application/ld+json"]').allTextContents(); ok(ld.map((x) => JSON.parse(x)['@type']).includes('BlogPosting'), 'structured data parses');
+  const html = await (await p.request.get(`${base}/blog/${slug}/`)).text(); ok(html.includes('<h1>Compress images for the web</h1>') && html.includes('name="description"'), 'content and meta are in the server HTML');
+  eq((await axe(pub)).join(), '', 'article page axe'); await pub.goto(base + '/blog/'); ok((await pub.locator('.article-card h3').allInnerTexts()).includes('Compress images for the web'), 'listed on the blog');
+  ok((await (await p.request.get(base + '/sitemap-blog.xml')).text()).includes(`/blog/${slug}/`), 'sitemap lists it');
+  await pub.setViewportSize({ width: 360, height: 800 }); await pub.goto(`${base}/blog/${slug}/`); ok(!(await pub.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no overflow at 360px');
+  await p.getByRole('button', { name: 'Unpublish' }).click(); await p.locator('.status.ok', { hasText: 'Unpublished' }).waitFor();
+  eq((await p.request.get(`${base}/blog/${slug}/`)).status(), 404); ok(!(await (await p.request.get(base + '/sitemap-blog.xml')).text()).includes(slug), 'sitemap drops it');
+});
+await test('admin: upload an image, set alt text, use it as featured image; invalid files are rejected', async (p) => {
+  fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'cms-test.png'), PNG); fs.writeFileSync(path.join(out, 'cms-test.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await p.goto(base + '/admin/#/media'); await p.getByLabel('Upload image').setInputFiles(path.join(out, 'cms-test.svg')); await p.getByRole('button', { name: 'Upload', exact: true }).click(); await p.locator('.status.err', { hasText: 'Unsupported image' }).waitFor();
+  await p.getByLabel('Upload image').setInputFiles(path.join(out, 'cms-test.png')); await p.getByLabel('Alt text for the new image').fill('A one pixel test image'); await p.getByRole('button', { name: 'Upload', exact: true }).click(); await p.locator('.adm-media img').first().waitFor();
+  const src = await p.locator('.adm-media img').first().getAttribute('src'); ok(/^\/media\/\d{4}\//.test(src), 'image url'); eq((await p.request.get(base + src)).headers()['content-type'], 'image/png');
+  await p.goto(base + '/admin/#/articles/new'); await p.getByLabel('Article title').fill('Image post'); await p.getByRole('button', { name: 'Choose image' }).click(); await p.locator('.adm-media .pick').first().click();
+  await p.locator('.adm-og img').waitFor(); eq(await p.getByLabel('Image alt text').inputValue(), 'A one pixel test image', 'alt text carried over from the media library'); ok(await p.locator('.adm-og img').count() === 1, 'social preview shows the image');
+});
+await test('admin: Markdown import creates a sanitized draft', async (p) => {
+  await p.goto(base + '/admin/#/articles'); await p.getByRole('button', { name: /Import Markdown/ }).click();
+  await p.getByLabel('Content to import').fill('---\ntitle: Imported guide\ndescription: Imported from Markdown.\n---\n\n# Imported guide\n\nHello <script>window.__x=1</script> world ' + 'filler '.repeat(40));
+  await p.getByRole('button', { name: 'Import as draft' }).click(); await p.waitForURL(/#\/articles\/\d+$/); eq(await p.getByLabel('Article title').inputValue(), 'Imported guide');
+  ok(!(await p.getByLabel('Article content').innerHTML()).includes('script'), 'script removed');
+});
+await test('admin: pages pass accessibility checks on desktop and phone', async (p) => {
+  for (const hash of ['', 'articles', 'media', 'people', 'api', 'settings', 'articles/new']) { await p.goto(`${base}/admin/#/${hash}`); await p.locator('#admin-root h2').first().waitFor(); const v = await axe(p); eq(v.join(' | '), '', `admin ${hash}`); }
+  await p.setViewportSize({ width: 390, height: 800 }); await p.goto(base + '/admin/#/articles/new'); await p.locator('#admin-root h2').first().waitFor(); ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'editor has no horizontal overflow on a phone');
+});
+await test('admin: API keys are shown once and work against the REST API', async (p) => {
+  await p.goto(base + '/admin/#/api'); await p.getByLabel('Key name').fill('Muse AI test'); await p.getByRole('button', { name: 'Create key' }).click(); const token = (await p.locator('.adm-token').innerText()).trim(); ok(/^thk_/.test(token), 'token shown');
+  const r = await p.request.get(base + '/api/v1/articles', { headers: { Authorization: `Bearer ${token}` } }); eq(r.status(), 200);
+  const d = await p.request.post(base + '/api/v1/articles', { headers: { Authorization: `Bearer ${token}` }, data: { title: 'API draft', content_html: '<p>' + 'word '.repeat(30) + '</p>' } }); eq(d.status(), 201); eq((await d.json()).status, 'draft');
+  await p.getByRole('button', { name: 'Revoke' }).click(); await p.waitForTimeout(400); eq((await p.request.get(base + '/api/v1/articles', { headers: { Authorization: `Bearer ${token}` } })).status(), 401);
+});
+await browser.close(); server.close(); staticServer.close();
+const failed = results.filter((r) => r.name.startsWith('cms:') && !r.ok); console.log(`\n${results.length - failed.length}/${results.length} passed`);
+fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'cms.json'), JSON.stringify(results, null, 1)); process.exit(failed.length ? 1 : 0);
