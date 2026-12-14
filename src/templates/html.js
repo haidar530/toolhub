@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { site, siteTitle } from '../config/site.config.js';
+import { faviconType } from '../config/site-settings.js';
 import { ads, adsActive } from '../config/ads.config.js';
 import { categories } from '../config/categories.js';
 import { publishedInCategory } from '../config/tools.registry.js';
 
-// The Blog link is shown only when at least one article is published (set by scripts/build.js).
+// Kept for build.js compatibility: the Blog link is always shown now that the blog is served from the CMS.
 let blogLive = true;
 export const setBlogLive = (v) => { blogLive = !!v; };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +58,7 @@ export function header(current = '') {
 <nav class="nav" id="site-nav" aria-label="Main">
 <a href="/"${cur('/')}>Home</a><a href="/tools/"${cur('/tools/')}>All Tools</a>
 <div class="dropdown"><button class="nav-btn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="cat-menu">Categories <span class="chev">${icon('chevron-down')}</span></button><div class="dropdown-menu" id="cat-menu">${navCats()}</div></div>
-${blogLive ? `<a href="/blog/"${cur('/blog/')}>Blog</a>` : ''}</nav>
+<a href="/blog/"${cur('/blog/')}>Blog</a><a href="/about/"${cur('/about/')}>About</a><a href="/contact/"${cur('/contact/')}>Contact</a></nav>
 <div class="header-actions">
 <button class="icon-btn search-trigger" type="button" data-search-open aria-label="Search tools" aria-haspopup="dialog">${icon('search')}<span>Search tools</span><kbd>/</kbd></button>
 <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode"><span class="sun">${icon('sun')}</span><span class="moon">${icon('moon')}</span></button>
@@ -70,7 +71,7 @@ export function footer() {
   const socials = Object.entries(site.social).filter(([, v]) => v).map(([k, v]) => `<li><a href="${esc(v)}" rel="noopener me" target="_blank">${esc(k[0].toUpperCase() + k.slice(1))}</a></li>`).join('');
   return `<footer class="site-footer"><div class="container"><div class="footer-grid">
 <div><a class="brand" href="/"><img src="${esc(site.logo)}" alt="" width="34" height="34"><span>${esc(site.name)}</span></a><p class="muted" style="margin-top:.8rem">${esc(site.description)}</p></div>
-<div><h2>Quick links</h2><ul><li><a href="/">Home</a></li><li><a href="/tools/">All tools</a></li>${blogLive ? '<li><a href="/blog/">Blog</a></li>' : ''}<li><a href="/about/">About us</a></li><li><a href="/contact/">Contact us</a></li>${socials}</ul></div>
+<div><h2>Quick links</h2><ul><li><a href="/">Home</a></li><li><a href="/tools/">All tools</a></li><li><a href="/blog/">Blog</a></li><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact us</a></li>${socials}</ul></div>
 <div><h2>Tool categories</h2><ul>${categories.map((c) => `<li><a href="/${c.slug}/">${esc(c.name)}</a></li>`).join('')}</ul></div>
 <div><h2>Legal</h2><ul><li><a href="/privacy-policy/">Privacy Policy</a></li><li><a href="/terms-of-use/">Terms of Use</a></li><li><a href="/disclaimer/">Disclaimer</a></li></ul></div>
 </div><div class="footer-bottom">© ${site.copyrightStart} ${esc(site.name)}. All rights reserved. Tools are provided as-is for general information; see the <a href="/disclaimer/">disclaimer</a>.</div></div></footer>`;
@@ -83,7 +84,7 @@ const fitTitle = (full, title) => (full.length > 70 && title.length <= 70 ? titl
 
 /** Full HTML document. assets = { css, main, extraScripts[] } */
 export function page({ title, description, path: urlPath, body, assets, current = '', ld = [], og = {}, noindex = false, ogType = 'website', extraHead = '', canonical }) {
-  const full = title.includes(site.name) ? title : siteTitle(title);
+  const full = title.includes(site.name) || title === site.homeTitle ? title : siteTitle(title);
   const url = abs(canonical || urlPath);
   const image = abs(og.image || site.defaultOgImage);
   const pin = og.pinImage ? abs(og.pinImage) : abs(site.pinterestImage);
@@ -96,7 +97,7 @@ export function page({ title, description, path: urlPath, body, assets, current 
 <link rel="canonical" href="${esc(url)}">
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : '<meta name="robots" content="index,follow,max-image-preview:large">'}
 <meta name="theme-color" content="${site.theme.light.primary}">
-<link rel="icon" href="${esc(site.favicon)}" type="image/svg+xml">
+<link rel="icon" href="${esc(site.favicon)}" type="${faviconType(site.favicon)}">
 <link rel="apple-touch-icon" href="${esc(site.appleTouchIcon)}">
 <meta property="og:site_name" content="${esc(site.name)}"><meta property="og:type" content="${ogType}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">${og.noSize ? '' : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}${(og.imageAlt || !og.image) ? `<meta property="og:image:alt" content="${esc(og.imageAlt || `${site.name}: ${site.tagline}`)}">` : ''}<meta property="og:locale" content="${site.seo.locale}">
 <meta name="twitter:card" content="${site.seo.twitterCard}"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}">${og.imageAlt ? `<meta name="twitter:image:alt" content="${esc(og.imageAlt)}">` : ''}

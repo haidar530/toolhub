@@ -14,7 +14,7 @@ npm run build          # outputs ./dist (only tools with impl=Implemented and te
 1. Create a GitHub repository (private first) and push (owner decision).
 2. Cloudflare dashboard → Workers & Pages → Create → Pages → connect the repository.
 3. Set the build command and output directory above.
-4. After the first deploy, set `site.domain` in `src/config/site.config.js` to the real origin (currently `https://toolhub-5a1.pages.dev`), rebuild so canonical URLs, sitemap and Open Graph are correct.
+4. After the first deploy, set the `SITE_DOMAIN` build variable in Cloudflare to the real origin (currently `https://toolhub-5a1.pages.dev`; no code edit needed, see WEBSITE-SETTINGS.md), rebuild so canonical URLs, sitemap and Open Graph are correct.
 
 ## Limits checked against Cloudflare Pages Free
 | Limit | Value | This site |
@@ -38,3 +38,6 @@ npm run preview   # serves dist/ with the real CSP
 
 ## Rollback
 Cloudflare Pages keeps previous deployments; promote an earlier one from the dashboard.
+
+## Blog CMS (Cloudflare Functions, D1, Access)
+The `functions/` folder is deployed automatically by Cloudflare Pages next to the static site. It stays inert until you follow `ADMIN-SETUP.md` (D1 binding `DB`, optional R2 binding `MEDIA`, Access application, variables `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_EMAILS`). No `wrangler.toml` is used so the dashboard bindings stay editable. Design: `docs/CMS-ARCHITECTURE.md`; external API: `docs/CMS-API.md`.

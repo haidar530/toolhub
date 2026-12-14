@@ -46,3 +46,24 @@ Latin text still uses the standard PDF fonts (smallest files, no font download).
 - **No bold for Chinese/Japanese** (only a regular Noto Sans SC weight is bundled), and the Text to PDF font choice (Helvetica/Times/Courier) only changes Latin text; other scripts use Noto/DejaVu faces.
 - **File size/time**: PDFs that use non-Latin scripts are larger (embedded subsets; Chinese is the largest) and the first use downloads the needed font files (cached by the browser afterwards).
 - **Invoice layout**: right-to-left names, addresses, descriptions and notes are right-aligned in their columns; the column order of the table (Description, Qty, Price, Amount) is not mirrored. Currency symbols outside the fonts' coverage are replaced with “?”.
+
+## Blog CMS and admin dashboard
+(Full task list: `docs/REMAINING-WORK.md`.)
+- **Not tested against real Cloudflare services.** The environment used to build it cannot reach Cloudflare. Tests run the real Function code against real SQL (SQLite via `node:sqlite`, which D1 is built on), an in-memory R2 stand-in and a fake Cloudflare Access issuer that signs real RSA JWTs. Behaviour on the real D1/R2/Access is unverified until you complete `ADMIN-SETUP.md` and try it.
+- **Manual setup is required** (D1 database, bindings, two sign-in secrets generated at `/auth-setup/`). Until then `/blog/` shows the static empty state and `/admin/` refuses everyone.
+- **R2 needs a payment method** on the Cloudflare account. Without it, images are stored in D1 (max 1.5 MB each). Paid services are not enabled by this change.
+- **Free-tier limits** apply (Functions 100k requests/day, D1 5M reads / 100k writes per day). Public blog pages are cached at the edge for 60 seconds, so a publish can take up to a minute to appear for visitors; the sitemap can lag up to 5 minutes.
+- **Editor is basic.** The rich-text editor uses the browser's built-in contenteditable commands (headings, lists, links, images, quotes, code, tables via HTML source). No collaborative editing, revision history or autosave.
+- **JSON backup and restore exist, with limits.** Image files are never part of the JSON (back up R2 separately); a restore handles up to 200 articles / 10 MB at once and is applied atomically; API keys are not restored; image rows are re-linked only if the file is still in storage. On Cloudflare's free plan a very large restore may exceed the CPU time or query limits (it then fails without changing anything). Not verified against real D1 (tested with SQLite). D1 Time Travel (30 days) remains the disaster-recovery route.
+- **Preview deployments** have no bindings by design, so `/admin/` and database articles do not work there.
+- **Muse AI (or any other platform) compatibility is unverified.** `/api/v1` is a generic REST API; whether a given product can call it was not checked.
+- **Sitemaps are split**: `/sitemap.xml` (tools and pages, static) and `/sitemap-blog.xml` (articles, dynamic). Submit both in Search Console.
+- **W3C/HTML validation** of the new blog pages and admin dashboard has not been run (the validator is unreachable here).
+- The two existing file-based blog drafts stay unpublished and are not imported into the database.
+
+## Website settings, rebranding and domain
+- Brand, logo, SEO defaults and social links are saved in the dashboard immediately but reach the static pages, tools and header/footer only after a rebuild (“Publish to all pages” or Retry deployment). Verified locally by building all pages with test settings (tests/unit/rebrand-build.test.js); **not yet verified on Cloudflare's real build servers or with a real deploy hook** (done during the preview setup).
+- The built-in sharing images (`public/images/og/*`, `pin-default.png`), apple-touch icon and PWA icons were regenerated for AllToolsHub and keep that brand until replaced in the repository. A dashboard “default social sharing image” overrides the sharing images for social previews.
+- The owner/operator wording in the legal pages is text in `src/content/legal.js` (a draft for owner review), not a dashboard setting.
+- The domain is an environment variable (`SITE_DOMAIN` build, `SITE_URL` runtime), not a dashboard field, on purpose. Absolute links typed inside blog articles are not rewritten when the domain changes.
+- Redirecting the old `*.pages.dev` address needs a code change (Pages Function by host); canonical tags and sitemaps already consolidate search ranking on the new domain.

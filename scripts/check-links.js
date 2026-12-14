@@ -1,7 +1,7 @@
 // Verifies that every internal link, asset and sitemap URL in dist/ resolves to a file. Exits 1 on any broken one.
 import fs from 'node:fs';
 import path from 'node:path';
-const dist = path.resolve(import.meta.dirname, '../dist');
+const dist = process.env.DIST_DIR ? path.resolve(process.env.DIST_DIR) : path.resolve(import.meta.dirname, '../dist');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 const exists = (u) => { const clean = decodeURI(u.split('#')[0].split('?')[0]); if (!clean) return true; const f = path.join(dist, clean); return fs.existsSync(f) && (fs.statSync(f).isFile() || fs.existsSync(path.join(f, 'index.html'))); };
 const bad = []; let n = 0;

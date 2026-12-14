@@ -12,7 +12,7 @@ import demos from '../content/demo-data.json' with { type: 'json' };
 
 const list = (a) => (a?.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
 const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(2)} MB` : `${Math.round(n / 1024 * 10) / 10} KB`);
-const catOg = (cat) => (cat ? { image: `/images/og/${cat.slug}.jpg`, imageAlt: `${cat.name} on ${site.name}: ${cat.short}` } : {});
+const catOg = (cat) => (cat && !site.ogOverride ? { image: `/images/og/${cat.slug}.jpg`, imageAlt: `${cat.name} on ${site.name}: ${cat.short}` } : {});
 export function demoFigure(slug) {
   const d = demos[slug]; if (!d) return '';
   const alpha = slug === 'image-background-remover', fig = (x, alt, label) => `<figure class="ba-item${alpha && label === 'After' ? ' ba-alpha' : ''}"><img src="${esc(x.file)}" alt="${esc(alt)}" width="${x.width}" height="${x.height}" loading="lazy" decoding="async"><figcaption><strong>${label}</strong></figcaption></figure>`;
@@ -59,10 +59,10 @@ ${art.length ? `<section class="section" style="padding-top:0"><div class="conta
 <section class="section" style="padding-top:0"><div class="container prose"><h2>Frequently asked questions</h2>${faqHtml(faqs)}</div></section>`;
   const ld = [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: abs('/'), description: site.description, potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: abs('/tools/?q={search_term_string}') }, 'query-input': 'required name=search_term_string' } },
-    { '@context': 'https://schema.org', '@type': 'Organization', name: site.name, url: abs('/'), logo: abs(site.logo), email: site.contactEmail },
+    { '@context': 'https://schema.org', '@type': 'Organization', name: site.name, url: abs('/'), logo: abs(site.logo), email: site.contactEmail, ...(Object.values(site.social).some(Boolean) ? { sameAs: Object.values(site.social).filter(Boolean) } : {}) },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ];
-  return page({ title: `${site.name} – Free Online Tools for Images, PDFs, Text and More`, description: site.description, path: '/', body, assets, current: '/', ld });
+  return page({ title: site.homeTitle || `${site.name} – Free Online Tools for Images, PDFs, Text and More`, description: site.description, path: '/', body, assets, current: '/', ld });
 }
 
 const fmtDate = (d) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '');
@@ -193,4 +193,22 @@ export function legalPage(key, { assets }) {
 export function notFoundPage({ assets }) {
   const body = `<div class="container"><div class="page-head" style="text-align:center;padding:4rem 0"><h1>Page not found</h1><p class="lead" style="margin:0 auto 1.5rem">The page you are looking for does not exist or has moved.</p><div class="actions" style="justify-content:center"><a class="btn btn-primary" href="/">Go to homepage</a><a class="btn btn-secondary" href="/tools/">Browse all tools</a></div></div></div>`;
   return page({ title: 'Page not found', description: 'The page you requested could not be found.', path: '/404.html', body, assets, noindex: true });
+}
+
+// ---- CMS: page shell (header, footer, CSS) that Pages Functions fill with blog content, and the admin dashboard page.
+export function cmsShell({ assets, S }) {
+  return page({ title: S.title, description: S.desc, path: '/blog/', body: 'ZZBODYZZ', assets, current: '/blog/', ld: [], ogType: 'ZZOGTYPEZZ', canonical: S.canon, extraHead: 'ZZEXTRAZZ', og: { image: S.img, imageAlt: 'ZZALTZZ' } });
+}
+export function adminPage({ assets, adminAssets }) {
+  const body = `<div class="container admin-wrap"><h1>Admin dashboard</h1><div id="admin-root" aria-live="polite"><p class="muted">Loading the dashboard…</p></div><noscript><p class="status warn">The dashboard needs JavaScript.</p></noscript></div>`;
+  return page({ title: 'Admin dashboard', description: 'Private administration area.', path: '/admin/', body, assets: { ...assets, extraScripts: [adminAssets.js] }, noindex: true, extraHead: `<link rel="stylesheet" href="${adminAssets.css}">` });
+}
+
+export function loginPage({ assets, adminAssets }) {
+  const body = `<div class="container admin-wrap" style="max-width:30rem"><h1>Admin sign-in</h1><div id="login-root" aria-live="polite"><p class="muted">Loading…</p></div><noscript><p class="status warn">Signing in needs JavaScript.</p></noscript></div>`;
+  return page({ title: 'Admin sign-in', description: 'Private administration area.', path: '/admin-login/', body, assets: { ...assets, extraScripts: [adminAssets.login] }, noindex: true, extraHead: `<link rel="stylesheet" href="${adminAssets.css}">` });
+}
+export function authSetupPage({ assets, adminAssets }) {
+  const body = `<div class="container admin-wrap" style="max-width:46rem"><h1>Create admin sign-in credentials</h1><p class="muted">This page works entirely inside your browser. It makes no network requests and stores nothing.</p><div id="setup-root" aria-live="polite"><p class="muted">Loading…</p></div><noscript><p class="status warn">This page needs JavaScript.</p></noscript></div>`;
+  return page({ title: 'Create admin credentials', description: 'Private setup page.', path: '/auth-setup/', body, assets: { ...assets, extraScripts: [adminAssets.setup] }, noindex: true, extraHead: `<link rel="stylesheet" href="${adminAssets.css}">` });
 }

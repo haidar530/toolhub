@@ -21,7 +21,7 @@ npm run test:e2e   # browser tests (needs the pre-installed Playwright Chromium)
 - Requires Node 22 (`.nvmrc`). Blog articles are Markdown files in `content/blog/` (see BLOG-GUIDE.md); checks: `npm run seo-audit`, `npm run perf-check`. See SEO-AUDIT.md for the latest audit.
 - `node scripts/build.js` produces plain HTML, hashed assets, `sitemap.xml`, `robots.txt`, `_headers` (CSP) and the search index.
 
-Brand and domain are in `src/config/site.config.js`. Ads are off in `ads.config.js`.
+Brand and domain defaults are in `src/config/site.config.js`; change them without code via the admin Website settings and the `SITE_DOMAIN`/`SITE_URL` variables (`WEBSITE-SETTINGS.md`). Ads are off in `ads.config.js`.
 
 ## Docs
 CLAUDE.md (for contributors/agents) · DEPLOYMENT.md · DOMAIN-MIGRATION.md · ADSENSE-CHECKLIST.md · LICENSES.md

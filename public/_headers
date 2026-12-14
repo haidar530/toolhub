@@ -30,3 +30,18 @@
 
 /images/*
   Cache-Control: public, max-age=604800
+
+# Admin shell and CMS internals: never indexed or cached.
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/_cms/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/admin-login/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+/auth-setup/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
