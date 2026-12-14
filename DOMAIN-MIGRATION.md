@@ -3,7 +3,7 @@
 The site is built to move from a free `*.pages.dev` address to a custom domain without losing work.
 
 1. **Single source of truth**: the origin lives in `site.config.js` (`domain`). Canonical URLs, sitemap, robots.txt, Open Graph and JSON-LD all read it. All internal links are root-relative.
-2. **Before buying anything** (needs owner approval): check trademark and domain availability for the final brand name; the current name "ToolHub" is temporary.
+2. **Before buying anything** (needs owner approval): check trademark and domain availability for the final brand name; the current name "AllToolsHub" has not been checked as a trademark.
 3. **Switch**: add the custom domain in Cloudflare Pages, change `site.domain` (and `site.name` if rebranding), rebuild, deploy.
 4. **Redirects**: put a permanent redirect from every old `pages.dev` URL to the same path on the new domain (Cloudflare Pages custom-domain redirect, or a bulk redirect). Keep it as long as possible.
 5. **Search Console**: add the new domain as a property, submit the new sitemap, and use "Change of address" if both are verified.

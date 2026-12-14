@@ -1,5 +1,6 @@
 // Pure PDF operations built on pdf-lib. All functions take/return Uint8Array and work in Node and browsers.
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { site } from '../../config/site.config.js';
 
 export const PAGE_SIZES = { A4: [595.28, 841.89], Letter: [612, 792], Legal: [612, 1008], A5: [419.53, 595.28] };
 
@@ -159,7 +160,7 @@ export async function stampImage(bytes, png, { pages = [0], x = 0.6, y = 0.85, w
 }
 
 export async function optimizePdf(bytes) {
-  const doc = await loadPdf(bytes); doc.setProducer('ToolHub'); doc.setCreator('ToolHub');
+  const doc = await loadPdf(bytes); doc.setProducer(site.name); doc.setCreator(site.name);
   return doc.save({ useObjectStreams: true, addDefaultPage: false });
 }
 /** Build a PDF from page images (JPEG bytes) whose page size equals the original page size in points. */
