@@ -1,11 +1,12 @@
+import { loadFont } from '../fontLoader.js';
 import { h, button, field, selectEl, statusBox, download, fmtBytes } from '../ui.js';
 import { invoiceTotals } from '../../engines/business/business.js';
-import { hasUnsupported, money, TEMPLATES } from '../../engines/pdf-processing/docgen.js';
+import { money, TEMPLATES } from '../../engines/pdf-processing/docgen.js';
 const CURS = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'INR', 'JPY', 'CHF', 'CNY', 'MXN', 'BRL', 'ZAR', 'AED', 'SGD', 'NZD', 'PKR'];
 const esc = (s) => String(s ?? '');
 export function docTool(root, kind) {
   const isInv = kind === 'invoice', today = new Date().toISOString().slice(0, 10), msg = statusBox();
-  const t = (v = '', ph = '', label = '') => h('input', { type: 'text', value: v, placeholder: ph, ...(label ? { 'aria-label': label } : {}) }), a = (ph = '') => h('textarea', { style: { minHeight: '70px' }, placeholder: ph });
+  const t = (v = '', ph = '', label = '') => h('input', { type: 'text', dir: 'auto', value: v, placeholder: ph, ...(label ? { 'aria-label': label } : {}) }), a = (ph = '') => h('textarea', { dir: 'auto', style: { minHeight: '70px' }, placeholder: ph });
   const num = t(isInv ? 'INV-001' : 'R-001'), date = h('input', { type: 'date', value: today }), due = h('input', { type: 'date' }), cur = selectEl(CURS.map((c) => [c, c]), 'USD'), tpl = selectEl(Object.entries(TEMPLATES).map(([k, v]) => [k, v.label]), 'modern');
   const fromN = t('', 'Your business name'), fromA = a('Address, email, phone'), toN = t('', isInv ? 'Client name' : 'Customer name (optional)'), toA = a('Address');
   const numIn = (v, extra = {}) => h('input', { type: 'number', min: 0, step: 'any', value: v, inputmode: 'decimal', ...extra });
@@ -31,10 +32,10 @@ export function docTool(root, kind) {
     preview.style.setProperty('--pv-accent', T.accentCss);
     preview.replaceChildren(
       h('div', { class: 'pv-head' }, h('div', {}, m.logo ? h('img', { src: m.logo.url, alt: 'Your logo', class: 'pv-logo' }) : null, h('div', { class: 'pv-title' }, isInv ? 'INVOICE' : 'RECEIPT')), h('div', { class: 'pv-meta' }, h('strong', {}, `# ${esc(m.number)}`), h('div', {}, `Date: ${esc(m.date)}`), isInv && m.due ? h('div', {}, `Due: ${esc(m.due)}`) : null)),
-      h('div', { class: 'pv-parties' }, h('div', {}, h('small', {}, isInv ? 'FROM' : 'SOLD BY'), h('strong', {}, esc(m.from.name)), h('div', { class: 'pv-pre' }, esc(m.from.address))), h('div', {}, h('small', {}, isInv ? 'BILL TO' : 'CUSTOMER'), h('strong', {}, esc(m.to.name)), h('div', { class: 'pv-pre' }, esc(m.to.address)))),
-      h('table', { class: 'pv-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Description'), h('th', {}, 'Qty'), h('th', {}, 'Unit price'), h('th', {}, 'Amount'))), h('tbody', {}, ...tt.lines.map((l) => h('tr', {}, h('td', {}, esc(l.desc)), h('td', {}, String(l.qty)), h('td', {}, money(Number(l.price), m.currency)), h('td', {}, money(l.amount, m.currency)))))),
+      h('div', { class: 'pv-parties' }, h('div', {}, h('small', {}, isInv ? 'FROM' : 'SOLD BY'), h('strong', { dir: 'auto' }, esc(m.from.name)), h('div', { class: 'pv-pre', dir: 'auto' }, esc(m.from.address))), h('div', {}, h('small', {}, isInv ? 'BILL TO' : 'CUSTOMER'), h('strong', { dir: 'auto' }, esc(m.to.name)), h('div', { class: 'pv-pre', dir: 'auto' }, esc(m.to.address)))),
+      h('table', { class: 'pv-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Description'), h('th', {}, 'Qty'), h('th', {}, 'Unit price'), h('th', {}, 'Amount'))), h('tbody', {}, ...tt.lines.map((l) => h('tr', {}, h('td', { dir: 'auto' }, esc(l.desc)), h('td', {}, String(l.qty)), h('td', {}, money(Number(l.price), m.currency)), h('td', {}, money(l.amount, m.currency)))))),
       h('div', { class: 'pv-totals' }, line('Subtotal', money(tt.subtotal, m.currency)), tt.discount ? line('Discount', '−' + money(tt.discount, m.currency)) : null, m.taxPct ? line(`Tax (${m.taxPct}%)`, money(tt.tax, m.currency)) : null, tt.shipping ? line('Shipping', money(tt.shipping, m.currency)) : null, line('Total', money(tt.total, m.currency), true)),
-      m.notes ? h('div', { class: 'pv-notes' }, h('small', {}, 'NOTES'), h('div', { class: 'pv-pre' }, esc(m.notes))) : null);
+      m.notes ? h('div', { class: 'pv-notes' }, h('small', {}, 'NOTES'), h('div', { class: 'pv-pre', dir: 'auto' }, esc(m.notes))) : null);
   }
   function calc() {
     msg.clear(); totalsEl.replaceChildren();
@@ -46,12 +47,12 @@ export function docTool(root, kind) {
     } catch (e) { msg.set('err', e.message); preview.replaceChildren(h('p', { class: 'hint' }, 'Fix the highlighted problem to see the preview.')); }
   }
   async function build() {
-    msg.clear(); const m = model(), all = [m.number, m.from.name, m.from.address, m.to.name, m.to.address, m.notes, ...m.items.map((i) => i.desc)].join(' ');
-    const { buildDocumentPdf } = await import('../../engines/pdf-processing/docgen.js'); const { bytes } = await buildDocumentPdf(m);
-    return { blob: new Blob([bytes], { type: 'application/pdf' }), m, unsupported: hasUnsupported(all) };
+    msg.clear(); const m = model();
+    const { buildDocumentPdf } = await import('../../engines/pdf-processing/docgen.js'); const { bytes, unsupported } = await buildDocumentPdf(m, { loadFont });
+    return { blob: new Blob([bytes], { type: 'application/pdf' }), m, unsupported };
   }
   async function pdf(print = false) {
-    try { const { blob, m, unsupported } = await build(); const name = `${kind}-${(m.number || 'document').replace(/[^\w.-]+/g, '_')}.pdf`; if (unsupported) msg.set('warn', 'Some characters (outside Western European letters) cannot be drawn in the PDF and were replaced with “?”.');
+    try { const { blob, m, unsupported } = await build(); const name = `${kind}-${(m.number || 'document').replace(/[^\w.-]+/g, '_')}.pdf`; if (unsupported.length) msg.set('warn', `These characters are not covered by the bundled fonts (for example Korean or Bengali) and were replaced with “?”: ${unsupported.slice(0, 20).join(' ')}`);
       if (print) { const w = window.open(URL.createObjectURL(blob), '_blank'); if (!w) msg.set('warn', 'Your browser blocked the new tab. Use Download PDF and print the file instead.'); } else download(blob, name); }
     catch (e) { msg.set('err', e.message); }
   }

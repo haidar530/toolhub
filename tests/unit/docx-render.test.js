@@ -36,7 +36,7 @@ describe('docx → pdf engine', () => {
   it('rejects non-docx input', async () => { await expect(convertDocx(new Uint8Array([1, 2, 3, 4]), { loadFont })).rejects.toThrow(); });
 });
 describe('bidi', () => {
-  it('orders Hebrew right-to-left and keeps digits together', () => { const s = 'abc אבג 123'; const lv = levelsFor([...s], false); expect(lv).toEqual([0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0]); const out = reorder([...s].map((ch, i) => ({ ch, level: lv[i] }))).map((a) => a.ch).join(''); expect(out).toBe('abc גבא 123'); });
+  it('orders Hebrew right-to-left; a number after Hebrew sits to its left, digits stay in order (UAX #9)', () => { const s = 'abc אבג 123'; const lv = levelsFor([...s], false); expect(lv).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2]); const out = reorder([...s].map((ch, i) => ({ ch, level: lv[i] }))).map((a) => a.ch).join(''); expect(out).toBe('abc 123 גבא'); });
 });
 describe('font preparation', () => {
   it('pads odd-length glyphs so the subsetter works, and leaves clean fonts alone', async () => {

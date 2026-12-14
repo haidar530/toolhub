@@ -124,25 +124,46 @@ export async function imagesToPdf(images, { pageSize = 'A4', orientation = 'auto
   return doc.save();
 }
 
-/** Plain text → PDF with word wrap and pagination. Characters outside WinAnsi are replaced with “?” and reported. */
-export async function textToPdf(text, { font: fontName = 'Helvetica', size = 12, pageSize = 'A4', margin = 56, lineHeight = 1.35, title = '' } = {}) {
+/**
+ * Plain text → PDF with word wrap and pagination. Text the standard PDF fonts can show (Western European) uses them, exactly as before.
+ * When the text contains other scripts (and `loadFont` is given) bundled Unicode fonts are embedded instead: Arabic/Urdu/Persian with joining
+ * and right-to-left order, Hindi (Devanagari) with conjuncts, Hebrew, Thai, Chinese/Japanese kana, Greek, Cyrillic, Armenian, Georgian and more.
+ * Characters that no bundled font covers (for example emoji or Korean) are replaced with “?” and reported.
+ */
+export async function textToPdf(text, { font: fontName = 'Helvetica', size = 12, pageSize = 'A4', margin = 56, lineHeight = 1.35, title = '', loadFont } = {}) {
   const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts[fontName] || StandardFonts.Helvetica); const unsupported = new Set();
-  const clean = (s) => [...s.replace(/\t/g, '    ').replace(/\r/g, '')].map((ch) => { if (ch === '\n') return ch; try { font.encodeText(ch); return ch; } catch { unsupported.add(ch); return '?'; } }).join('');
-  const [pw, ph] = PAGE_SIZES[pageSize] || PAGE_SIZES.A4, maxW = pw - 2 * margin, lh = size * lineHeight; let page = doc.addPage([pw, ph]), y = ph - margin - size;
+  const raw = String(text).replace(/\t/g, '    ').replace(/\r/g, '');
+  const encodable = (ch) => { try { font.encodeText(ch); return true; } catch { return false; } };
+  const [pw, ph] = PAGE_SIZES[pageSize] || PAGE_SIZES.A4, maxW = pw - 2 * margin; let page = doc.addPage([pw, ph]), y = ph - margin - size;
   const newPage = () => { page = doc.addPage([pw, ph]); y = ph - margin - size; };
-  const draw = (line) => { if (y < margin) newPage(); if (line) page.drawText(line, { x: margin, y, size, font, color: rgb(0.1, 0.1, 0.1) }); y -= lh; };
-  for (const para of clean(text).split('\n')) {
-    if (!para.trim()) { draw(''); continue; }
-    let line = '';
-    for (const word of para.split(/(\s+)/)) {
-      if (!word) continue; const test = line + word;
-      if (font.widthOfTextAtSize(test, size) <= maxW) { line = test; continue; }
-      if (line.trim()) { draw(line.trimEnd()); line = ''; }
-      let rest = word.trimStart(); while (rest && font.widthOfTextAtSize(rest, size) > maxW) { let k = rest.length; while (k > 1 && font.widthOfTextAtSize(rest.slice(0, k), size) > maxW) k--; draw(rest.slice(0, k)); rest = rest.slice(k); } line = rest;
+  let unicode = false;
+  if (loadFont && [...raw].some((ch) => ch !== '\n' && !encodable(ch))) {
+    unicode = true; const { UnicodeText } = await import('./unicode-text.js'); const U = new UnicodeText(doc, loadFont), o = { font: fontName };
+    U.add(raw, o); await U.load(); const color = rgb(0.1, 0.1, 0.1);
+    for (const para of raw.split('\n')) {
+      if (!para.trim()) { if (y < margin) newPage(); y -= size * lineHeight; continue; }
+      for (const line of U.wrap(para, o, size, maxW).lines) {
+        const lh = Math.max(size * lineHeight, size * Math.min(line.faceLH, 1.7)); if (y < margin) newPage();
+        U.draw(page, line, { x: margin, y, size, color, boxW: maxW }); y -= lh;
+      }
     }
-    draw(line.trimEnd());
+    for (const c of U.unsupported) unsupported.add(c);
+  } else {
+    const clean = (s) => [...s].map((ch) => { if (ch === '\n' || encodable(ch)) return ch; unsupported.add(ch); return '?'; }).join(''), lh = size * lineHeight;
+    const draw = (line) => { if (y < margin) newPage(); if (line) page.drawText(line, { x: margin, y, size, font, color: rgb(0.1, 0.1, 0.1) }); y -= lh; };
+    for (const para of clean(raw).split('\n')) {
+      if (!para.trim()) { draw(''); continue; }
+      let line = '';
+      for (const word of para.split(/(\s+)/)) {
+        if (!word) continue; const test = line + word;
+        if (font.widthOfTextAtSize(test, size) <= maxW) { line = test; continue; }
+        if (line.trim()) { draw(line.trimEnd()); line = ''; }
+        let rest = word.trimStart(); while (rest && font.widthOfTextAtSize(rest, size) > maxW) { let k = rest.length; while (k > 1 && font.widthOfTextAtSize(rest.slice(0, k), size) > maxW) k--; draw(rest.slice(0, k)); rest = rest.slice(k); } line = rest;
+      }
+      draw(line.trimEnd());
+    }
   }
-  if (title) doc.setTitle(title); return { bytes: await doc.save(), unsupported: [...unsupported], pages: doc.getPageCount() };
+  if (title) doc.setTitle(title); return { bytes: await doc.save(), unsupported: [...unsupported], pages: doc.getPageCount(), unicode };
 }
 
 /** Draw a PNG (signature) onto pages. x,y,w are fractions of the *visual* page, measured from its top-left. */
