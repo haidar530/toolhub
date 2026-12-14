@@ -1,5 +1,5 @@
 // Shared shell for PDF tools. Files are read and processed in the browser only.
-import { h, dropzone, statusBox, progressBar, urlTracker, download, button, fmtBytes, baseName, sniff } from '../ui.js';
+import { h, dropzone, statusBox, progressBar, urlTracker, download, button, fmtBytes, baseName, sniff, zipNames } from '../ui.js';
 
 /**
  * cfg: { multiple, title, hint, action, engine: 'lib'|'js', minFiles, zipName, setup(api) -> { nodes, run(ctx) -> Output[] } }
@@ -45,10 +45,10 @@ export function pdfTool(root, cfg) {
     try {
       const outs = await spec.run({ files, progress: (p, label) => { prog.set(p); if (label) msg.set('info', label); } }); msg.clear();
       if (!outs?.length) throw new Error('Nothing was produced.');
-      for (const o of outs) results.append(h('div', { class: 'file-row' }, o.thumb ? h('img', { src: urls.make(o.thumb), alt: '', class: 'thumb', style: { maxWidth: '90px', maxHeight: '110px', objectFit: 'contain', border: '1px solid var(--border)', borderRadius: '6px' } }) : null,
+      for (const [oi, o] of outs.entries()) results.append(h('div', { class: 'file-row' }, o.thumb ? h('img', { src: urls.make(o.thumb), alt: '', class: 'thumb', style: { maxWidth: '90px', maxHeight: '110px', objectFit: 'contain', border: '1px solid var(--border)', borderRadius: '6px' } }) : null,
         h('div', { style: { flex: '1', minWidth: '0' } }, h('strong', { style: { overflowWrap: 'anywhere' } }, o.name), h('div', { class: 'hint' }, fmtBytes(o.blob.size)), o.note ? h('div', { class: 'status warn', style: { marginTop: '.4rem' } }, h('span', {}, o.note)) : null),
-        button('Download', () => download(o.blob, o.name), 'btn-primary', { 'aria-label': `Download ${o.name}` })));
-      if (outs.length > 1) extra.append(button(`Download all (${outs.length}) as ZIP`, async () => { const { zipSync } = await import('fflate'); const f = {}; for (const o of outs) f[o.name] = new Uint8Array(await o.blob.arrayBuffer()); download(new Blob([zipSync(f, { level: 0 })], { type: 'application/zip' }), `${cfg.zipName || files[0]?.base || 'pdf'}-files.zip`); }, 'btn-primary'));
+        button('Download', () => download(o.blob, o.name, { index: oi + 1, total: outs.length }), 'btn-primary', { 'aria-label': `Download ${o.name}` })));
+      if (outs.length > 1) extra.append(button(`Download all (${outs.length}) as ZIP`, async () => { const { zipSync } = await import('fflate'); const f = {}, zn = zipNames(outs.map((o) => o.name)); for (const [i, o] of outs.entries()) f[zn[i]] = new Uint8Array(await o.blob.arrayBuffer()); download(new Blob([zipSync(f, { level: 0 })], { type: 'application/zip' }), `${cfg.zipName || files[0]?.base || 'pdf'}-files.zip`); }, 'btn-primary'));
       if (cfg.after) cfg.after(outs, msg);
     } catch (e) { msg.set('err', e.message || 'Something went wrong while processing the PDF.'); }
     finally { busy = false; runBtn.textContent = cfg.action || 'Process'; runBtn.disabled = !files.length; prog.set(0, false); }

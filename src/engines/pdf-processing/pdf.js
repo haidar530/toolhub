@@ -180,7 +180,7 @@ export async function stampImage(bytes, png, { pages = [0], x = 0.6, y = 0.85, w
 }
 
 export async function optimizePdf(bytes) {
-  const doc = await loadPdf(bytes); doc.setProducer('ToolHub'); doc.setCreator('ToolHub');
+  const doc = await loadPdf(bytes); doc.setProducer('Generated in the browser'); doc.setCreator('');
   return doc.save({ useObjectStreams: true, addDefaultPage: false });
 }
 /** Build a PDF from page images (JPEG bytes) whose page size equals the original page size in points. */

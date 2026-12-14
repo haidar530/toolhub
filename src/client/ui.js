@@ -1,4 +1,5 @@
 // Tiny DOM helper library for tool UIs. Never uses innerHTML with dynamic data.
+import { buildFileName, zipEntryNames } from '../engines/filename.js';
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -61,11 +62,33 @@ export function urlTracker() {
     revokeAll() { set.forEach((u) => URL.revokeObjectURL(u)); set.clear(); },
   };
 }
-export function download(blob, filename) {
+// Custom output file name (typed by the visitor in the "Output file name" field that tool-page.js adds above tools that download files).
+const outputName = { value: '', onSaved: null };
+export const setOutputName = (v) => { outputName.value = String(v ?? ''); };
+export const getOutputName = () => outputName.value;
+export const onFileSaved = (fn) => { outputName.onSaved = fn; };
+/** The name a file will really get: the tool's own name, or the visitor's name + the correct extension (numbered for several files). */
+export const outName = (original, opts) => buildFileName(original, outputName.value, opts);
+/** Names for the entries of a ZIP (numbered when a custom name is typed, otherwise the tool's own names). */
+export const zipNames = (originals) => zipEntryNames(originals, outputName.value);
+/** ZIP archive name: the custom name (+ .zip) or the tool's default. */
+export const zipName = (fallback) => buildFileName(fallback.endsWith('.zip') ? fallback : fallback + '.zip', outputName.value);
+export function download(blob, filename, opts) {
+  const finalName = opts?.keep ? filename : outName(filename, opts); // keep: the exact name matters (favicon.ico, site.webmanifest ...)
   const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: filename, style: { display: 'none' } });
+  const a = h('a', { href: url, download: finalName, style: { display: 'none' } });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  outputName.onSaved?.(finalName);
+}
+/** The "Output file name" control. Returns the element; typing updates the name used by every download on the page. */
+export function outputNameField() {
+  const input = h('input', { type: 'text', id: 'output-name', class: 'input', dir: 'auto', maxLength: 120, autocomplete: 'off', spellcheck: false, placeholder: 'Leave empty for the automatic name', 'aria-describedby': 'output-name-hint' });
+  const saved = h('div', { class: 'hint output-name-saved', 'aria-live': 'polite' });
+  input.addEventListener('input', () => { setOutputName(input.value); saved.textContent = ''; });
+  onFileSaved((n) => { saved.textContent = `Saved as: ${n}`; });
+  return h('div', { class: 'field output-name' }, h('label', { for: 'output-name' }, 'Output file name (optional)'), input,
+    h('span', { class: 'hint', id: 'output-name-hint' }, 'The correct extension (.pdf, .jpg, .txt …) is added for you. Any language works, including Urdu and Arabic. With several files you get My name-1, My name-2 …'), saved);
 }
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {
@@ -136,7 +159,7 @@ export function selectEl(options, value) {
 export function numberInput(value, { min, max, step = 'any' } = {}) {
   return h('input', { type: 'number', value, min, max, step, inputmode: 'decimal' });
 }
-export const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/[^\w\-. ]+/g, '_') || 'file';
+export const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}\p{M}_\-. \u200c\u200d]+/gu, '_') || 'file';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function seg(options, value, onChange, label) {
   const root = h('div', { class: 'seg', role: 'group', 'aria-label': label });

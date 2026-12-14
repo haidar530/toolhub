@@ -6,7 +6,7 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | Suite | Command | Result |
 |---|---|---|
 | Registry validation | `npm run validate` | pass: 110 registered, 108 published, 9 categories (2 HEIC tools Blocked) |
-| Unit (Vitest) | `npm test` | 240 / 240 passed (13 files, incl. Unicode PDF tests with real generated PDFs, incl. page-number ranges, incl. DOCX renderer and PDF→Word style extraction, incl. scientific calculator, JSON counts, calculator known answers, barcode validation, typing score, PDF columns) |
+| Unit (Vitest) | `npm test` | 238 / 238 passed (15 files, incl. Unicode PDF tests with real generated PDFs, incl. 12 output-file-name tests: extension handling, sanitising, Urdu/Arabic, numbering, tool coverage, incl. page-number ranges, incl. DOCX renderer and PDF→Word style extraction, incl. scientific calculator, JSON counts, calculator known answers, barcode validation, typing score, PDF columns) |
 | E2E smoke (every tool page loads, no console/CSP errors, content present) | `tests/e2e/smoke.js` | 252 / 252 |
 | E2E functional (calculators, text, SEO, business, utility, developer) | `tests/e2e/functional.js` | 64 / 64 |
 | E2E QA regression (crop preview, blur region picker, invoice, ad revenue, EAN/UPC decode, typing custom text, multilingual invoice) | `tests/e2e/qa.js` | 7 / 7 |
@@ -27,7 +27,7 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | Static lint of built HTML | `npm run lint` | 126 pages, 0 errors, 0 warnings |
 | Internal link check | `npm run check-links` | 6,203 references, 0 broken |
 
-Total E2E in the current configuration: 642 / 642 (252 + 64 + 38 + 28 + 4 + 7 + 3 + 6 + 108 + 15 + 9 + 108). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
+Total E2E in the current configuration: 719 / 719 (252 + 64 + 38 + 28 + 7 + 3 + 6 + 108 + 15 + 4 + 10 + 108 + 76; the new `filenames.js` suite has 76: real downloads with typed, empty, duplicate-extension, invalid-character, Urdu and Arabic names, numbered multi-file and ZIP downloads, plus the field on every published downloading tool). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
 
 ## What "real output" means here
 Tool tests do not just check that a page renders. They feed real files and verify the downloaded bytes: images are decoded again and pixels sampled; compressed files are checked against byte targets; PDFs are re-opened with pdf.js and page counts, text and drawing operators checked; ZIPs are unzipped; a real HEIC file (created with pillow-heif) is decoded and its two colours checked; OCR is checked against text drawn into an image; the background remover is checked for an opaque subject and transparent corners. Bugs found by these tests during development were fixed (see git history).
@@ -70,3 +70,7 @@ The Privacy Policy, Terms of Use and Disclaimer were written by the project, che
 
 ## Word → PDF / PDF → Word engine work (branch claude/word-pdf-engine)
 Fidelity measurements against a LibreOffice reference (not Word), the docx-preview comparison and the full list of remaining differences are in `docs/WORD-PDF-ENGINE-INVESTIGATION.md`. Formatting is **not** claimed to be fully preserved; only the items covered by the automated tests above and the measured corpus results there are demonstrated. Also run: `npm run validate`, `npm run build` (124 pages, 108/110 tools published), `npm run lint` (0 errors, 0 warnings), `npm run check-links` (6,203 references, 0 broken), `npm run seo-audit` (0 errors, 0 warnings), `npm run perf-check`.
+
+
+## Output file names and AllToolsHub rebrand (branch `claude/output-names-rebrand`)
+Run on the final commit: validate OK; unit 238/238; build 124 pages, 108/110 tools published; lint 126 pages 0 errors 0 warnings; link check 0 broken; SEO audit 0 warnings 0 errors; perf-check completed; E2E 719/719 (axe accessibility suite included). Trial merge of this branch with PR #10 and PR #11 (throwaway worktree, nothing pushed): code merges cleanly; only the two documentation files that already conflict between #10 and #11 need hand-merging; combined run: 406 unit, CMS 13/13, sign-in 6/6, filenames 76/76, build/lint/links/SEO clean. Manual checks still open: real-browser downloads of Urdu/Arabic names on Safari/Firefox/mobile (Chromium on Linux verified); Chromium replaces the zero-width non-joiner in a saved name with an underscore.
