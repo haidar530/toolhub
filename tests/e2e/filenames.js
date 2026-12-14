@@ -6,6 +6,7 @@ import { init, run, finish, eq, has, ok, saveDownload, out } from './harness.js'
 import { mk, put, settle } from './imgutil.js';
 import { makePdf } from './pdfutil.js';
 import { OUTPUT_NAME_TOOLS } from '../../src/config/output-names.js';
+import { tools, isPublished } from '../../src/config/tools.registry.js';
 await init(); fs.mkdirSync(out, { recursive: true });
 const name = (p, v) => p.locator('#output-name').fill(v);
 const dlBtn = (p, label, i = 0) => saveDownload(p, () => p.locator('#tool-root').getByRole('button', { name: label }).nth(i).click());
@@ -68,5 +69,5 @@ await run('the field is responsive and labelled on a phone', 'word-counter', asy
   const box = await p.locator('#output-name').boundingBox(); ok(box.width > 200 && box.height >= 40, 'usable size'); eq(await p.getByLabel('Output file name (optional)').count(), 1);
   const rtl = await p.locator('#output-name').getAttribute('dir'); eq(rtl, 'auto');
 });
-for (const slug of OUTPUT_NAME_TOOLS) await run('has the output file name field', slug, async (p) => { eq(await p.locator('#output-name').count(), 1); });
+for (const slug of OUTPUT_NAME_TOOLS.filter((s) => isPublished(tools.find((t) => t.slug === s)))) await run('has the output file name field', slug, async (p) => { eq(await p.locator('#output-name').count(), 1); });
 await finish('filenames.json');

@@ -81,7 +81,8 @@ export const themeBootScript = themeBoot;
 
 /** Full HTML document. assets = { css, main, extraScripts[] } */
 export function page({ title, description, path: urlPath, body, assets, current = '', ld = [], og = {}, noindex = false, ogType = 'website', extraHead = '', canonical }) {
-  const full = title.includes(site.name) ? title : siteTitle(title);
+  let full = title.includes(site.name) ? title : siteTitle(title);
+  if (full.length > 70 && title.length <= 70) full = title; // a long page title keeps its full wording; the brand then appears in og:site_name and the page header instead of the title suffix
   const url = abs(canonical || urlPath);
   const image = abs(og.image || site.defaultOgImage);
   const pin = og.pinImage ? abs(og.pinImage) : abs(site.pinterestImage);
