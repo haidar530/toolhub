@@ -130,6 +130,34 @@ await test('admin: API keys are shown once and work against the REST API', async
   const d = await p.request.post(base + '/api/v1/articles', { headers: { Authorization: `Bearer ${token}` }, data: { title: 'API draft', content_html: '<p>' + 'word '.repeat(30) + '</p>' } }); eq(d.status(), 201); eq((await d.json()).status, 'draft');
   await p.getByRole('button', { name: 'Revoke' }).click(); await p.waitForTimeout(400); eq((await p.request.get(base + '/api/v1/articles', { headers: { Authorization: `Bearer ${token}` } })).status(), 401);
 });
+await test('admin: backup download, validation, preview, restore and overwrite confirmation', async (p) => {
+  const H = { 'X-Requested-With': 'toolhub-admin' }; const list = async () => (await (await p.request.get(base + '/api/admin/articles?perPage=100', { headers: H })).json()).items;
+  const before = await list(); ok(before.length >= 2, 'there is content to back up');
+  await p.goto(base + '/admin/#/settings'); await p.getByText('Image files are NOT inside the JSON file').waitFor();
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Download full backup (JSON)' }).click()]);
+  const file = path.join(out, 'cms-backup.json'); await dl.saveAs(file); const dump = JSON.parse(fs.readFileSync(file, 'utf8')); eq(dump.format, 'toolhub-cms-backup'); eq(dump.media_files_included, false);
+  // invalid files are rejected before anything is written
+  fs.writeFileSync(path.join(out, 'cms-bad.json'), '{ not json'); await p.getByLabel('Backup file to restore').setInputFiles(path.join(out, 'cms-bad.json')); await p.locator('.status.err', { hasText: 'not valid JSON' }).waitFor();
+  fs.writeFileSync(path.join(out, 'cms-wrong.json'), JSON.stringify({ format: 'other' })); await p.getByLabel('Backup file to restore').setInputFiles(path.join(out, 'cms-wrong.json')); await p.locator('.status.err', { hasText: 'cannot be restored' }).waitFor();
+  eq((await list()).length, before.length, 'invalid files change nothing');
+  // simulate a lost article, then restore from the file
+  const victim = before.find((a) => a.status === 'draft') || before[0]; await p.request.delete(base + `/api/admin/articles/${victim.id}`, { headers: H }); eq((await list()).length, before.length - 1);
+  await p.getByLabel('Backup file to restore').setInputFiles(file); await p.getByRole('heading', { name: 'Preview: nothing has been changed yet' }).waitFor();
+  ok((await p.locator('.adm-table', { hasText: victim.slug }).first().innerText()).includes('New'), 'preview marks the missing article as new'); eq((await list()).length, before.length - 1, 'preview writes nothing');
+  ok((await axe(p)).length === 0, 'preview has no serious axe violations');
+  await p.getByRole('button', { name: 'Restore now' }).click(); await p.locator('.status.ok', { hasText: 'Restore finished' }).waitFor();
+  eq((await list()).length, before.length, 'article restored without duplicates'); ok((await list()).some((a) => a.slug === victim.slug));
+  await p.getByRole('link', { name: 'Download it now' }).waitFor();
+  // a changed article needs explicit confirmation to be overwritten
+  const keep = (await list())[0]; await p.request.put(base + `/api/admin/articles/${keep.id}`, { headers: H, data: { title: 'Edited after the backup' } });
+  await p.getByLabel('Backup file to restore').setInputFiles(file); await p.getByRole('heading', { name: 'Preview: nothing has been changed yet' }).waitFor();
+  await p.getByRole('radio', { name: /Replace existing items/ }).check(); ok(await p.getByRole('button', { name: 'Restore now' }).isDisabled(), 'restore is blocked until the overwrite is confirmed');
+  await p.getByRole('checkbox', { name: /I understand/ }).check(); await p.getByRole('button', { name: 'Restore now' }).click(); await p.locator('.status.ok', { hasText: 'Restore finished' }).waitFor();
+  eq((await list()).find((a) => a.id === keep.id).title, keep.title, 'overwrite restored the backed-up title'); eq((await list()).length, before.length);
+});
+await test('admin: backup and restore are not available to anonymous visitors', async (p) => {
+  for (const [m, u] of [['get', '/api/admin/export'], ['get', '/api/admin/backups'], ['post', '/api/admin/restore'], ['post', '/api/admin/restore/preview']]) { const r = await p.request[m](base + u + '?anon=1', { headers: { 'X-Requested-With': 'toolhub-admin', 'X-Test-Anon': '1' }, data: m === 'post' ? {} : undefined }); eq(r.status(), 401, `${m} ${u}`); }
+});
 await browser.close(); server.close(); staticServer.close();
 const failed = results.filter((r) => r.name.startsWith('cms:') && !r.ok); console.log(`\n${results.length - failed.length}/${results.length} passed`);
 fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'cms.json'), JSON.stringify(results, null, 1)); process.exit(failed.length ? 1 : 0);

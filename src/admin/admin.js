@@ -228,9 +228,70 @@ async function viewSettings() {
   shell('settings', h('h2', {}, 'Settings & backup'),
     h('div', { class: 'card adm-panel' }, h('h3', {}, 'Connection status'), h('ul', {}, h('li', {}, `Admin sign-in (Cloudflare Access): ${st.access ? 'configured' : 'NOT configured'}`), h('li', {}, `Database (D1): ${st.database ? (st.schema ? 'connected and set up' : 'connected, tables missing') : 'not connected'}`), h('li', {}, `Image storage: ${st.storage === 'r2' ? 'R2 bucket (up to 5 MB per image)' : st.storage === 'd1' ? 'database fallback (up to 1.5 MB per image; R2 not connected)' : 'not available'}`), h('li', {}, `Site address used in links and the sitemap: ${st.siteUrl}`), h('li', {}, `API rate limit: ${st.apiRateLimit} requests per minute per key`)),
       st.database ? btn('Set up / update database', async () => { try { await api('/setup', { method: 'POST', body: {} }); out.replaceChildren(msg('ok', 'Database is ready.')); } catch (x) { out.replaceChildren(msg('err', x.message)); } }, 'btn-primary') : null, out),
-    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Backup and export'), h('p', {}, 'Download all articles, categories, tags, authors and the media list as one JSON file. API key hashes are never included. Images stay in R2; download them from the media library if needed.'), h('a', { class: 'btn btn-secondary', href: '/api/admin/export', download: '' }, 'Download full backup (JSON)'),
-      h('p', { class: 'muted' }, 'Cloudflare D1 also keeps 30 days of point-in-time history (Time Travel) that you can restore from the Cloudflare dashboard.')),
+    await backupPanel(),
     h('div', { class: 'card adm-panel' }, h('h3', {}, 'Sitemaps'), h('p', {}, 'The blog sitemap is generated live from the published articles and updates automatically when you publish, edit or unpublish:'), h('p', {}, h('a', { href: '/sitemap-blog.xml', target: '_blank', rel: 'noopener' }, `${st.siteUrl}/sitemap-blog.xml`))));
+}
+
+
+// ---------------------------------------------------------------- backup and restore
+const ACTION_LABEL = { new: 'New', conflict: 'Differs from current', unchanged: 'Identical', blocked: 'Blocked' };
+async function backupPanel() {
+  const wrap = h('div', {});
+  const stored = h('div', {}); const out = h('div', {});
+  const loadStored = async () => {
+    try {
+      const { items, keep } = await api('/backups');
+      stored.replaceChildren(h('h4', {}, 'Stored safety backups'), h('p', { class: 'muted' }, `The newest ${keep} are kept in the database. One is created automatically before every restore.`),
+        items.length ? h('table', { class: 'adm-table' }, h('thead', {}, h('tr', {}, ['Created', 'Reason', 'Articles', 'Size', ''].map((t) => h('th', {}, t)))),
+          h('tbody', {}, items.map((b) => h('tr', {}, h('td', {}, fmt(b.created_at)), h('td', {}, b.reason || '–'), h('td', {}, String(b.articles)), h('td', {}, `${Math.round(b.size / 1024)} KB`), h('td', {}, h('a', { href: `/api/admin/backups/${b.id}`, download: '' }, 'Download')))))) : h('p', { class: 'muted' }, 'None yet.'));
+    } catch (x) { stored.replaceChildren(msg('warn', x.status === 409 ? 'Press “Set up / update database” above once so backups can be stored, then reload this page.' : x.message)); }
+  };
+  const file = h('input', { type: 'file', accept: 'application/json,.json', 'aria-label': 'Backup file to restore' });
+  const preview = h('div', {});
+  file.addEventListener('change', async () => {
+    preview.replaceChildren(); const f = file.files[0]; if (!f) return;
+    if (f.size > 10_000_000) { preview.replaceChildren(msg('err', 'This file is larger than 10 MB, which is the most one restore accepts.')); return; }
+    let backup; try { backup = JSON.parse(await f.text()); } catch { preview.replaceChildren(msg('err', 'This file is not valid JSON, so it cannot be a ToolHub backup. Nothing was changed.')); return; }
+    preview.replaceChildren(msg('ok', 'Checking the file…'));
+    let r; try { r = await api('/restore/preview', { method: 'POST', body: { backup } }); } catch (x) { preview.replaceChildren(msg('err', x.message, x.details)); return; }
+    if (!r.ok) { preview.replaceChildren(msg('err', 'This backup cannot be restored. Nothing was changed.', r.errors), ...(r.warnings.length ? [msg('warn', 'Notes', r.warnings)] : [])); return; }
+    const S = r.summary; const mode = { v: 'skip' };
+    const row = (label, o) => h('tr', {}, h('th', { scope: 'row' }, label), h('td', {}, String(o.new)), h('td', {}, String(o.conflict)), h('td', {}, String(o.unchanged ?? 0)), h('td', {}, String(o.blocked ?? 0)));
+    const confirmBox = h('input', { type: 'checkbox', id: 'adm-restore-confirm' }); const go = btn('Restore now', async () => {
+      if (mode.v === 'overwrite' && S.overwrites && !confirm(`Overwrite ${S.overwrites} existing record(s) with the versions in this file? A safety backup is created first.`)) return;
+      setBusy(go, true);
+      try {
+        const res = await api('/restore', { method: 'POST', body: { backup, conflict: mode.v, confirm_overwrite: mode.v === 'overwrite' && confirmBox.checked } });
+        const t = res.result; state.cats = null; state.authors = null;
+        preview.replaceChildren(msg('ok', `Restore finished: ${t.articles_created} article(s) added, ${t.articles_updated} updated, ${t.articles_skipped} left as they were${t.articles_blocked ? ` (${t.articles_blocked} blocked because the address is already a redirect)` : ''}; ${t.authors_created} author(s) and ${t.categories_created} categor${t.categories_created === 1 ? 'y' : 'ies'} added.`, res.warnings),
+          h('p', {}, 'The automatic safety backup of the data you had before is stored below. ', h('a', { href: `/api/admin/backups/${res.safety_backup.id}`, download: '' }, 'Download it now')), h('a', { class: 'btn btn-secondary btn-sm', href: '#/articles' }, 'View articles'));
+        file.value = ''; await loadStored();
+      } catch (x) { setBusy(go, false); preview.prepend(msg('err', x.message, x.details)); }
+    }, 'btn-primary');
+    const sync = () => { go.disabled = mode.v === 'overwrite' && S.overwrites > 0 && !confirmBox.checked; confirmRow.hidden = !(mode.v === 'overwrite' && S.overwrites > 0); };
+    const radio = (v, label) => { const i = h('input', { type: 'radio', name: 'adm-restore-mode', value: v, ...(v === 'skip' ? { checked: '' } : {}) }); i.addEventListener('change', () => { mode.v = v; sync(); }); return h('label', { style: { display: 'block', margin: '.3rem 0' } }, i, ' ' + label); };
+    confirmBox.addEventListener('change', sync);
+    const confirmRow = h('p', { hidden: true }, h('label', {}, confirmBox, ` I understand that ${S.overwrites} existing record(s) will be overwritten.`));
+    preview.replaceChildren(
+      h('h4', {}, 'Preview: nothing has been changed yet'), h('p', { class: 'muted' }, `Backup made ${r.exported_at ? fmt(r.exported_at) : '(date unknown)'} · format version ${r.version}`),
+      h('table', { class: 'adm-table' }, h('thead', {}, h('tr', {}, ['Records', 'New', 'Differ from current', 'Identical', 'Blocked'].map((t) => h('th', { scope: 'col' }, t)))), h('tbody', {}, row('Articles', S.articles), row('Authors', S.authors), row('Categories', S.categories))),
+      h('p', {}, `Tags used by these articles: ${r.tags}. Images: ${S.images.present} already in the library, ${S.images.restorable} will be re-linked from storage, ${S.images.missing} file(s) are not in storage (those articles will have no featured image until you upload the files).`),
+      ...(r.warnings.length ? [msg('warn', 'Notes', r.warnings)] : []),
+      h('div', { style: { overflowX: 'auto', maxHeight: '18rem' } }, h('table', { class: 'adm-table' }, h('thead', {}, h('tr', {}, ['Article', 'Address', 'Status', 'Result', 'What differs'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, r.articles.map((a) => h('tr', {}, h('td', {}, a.title), h('td', {}, a.slug), h('td', {}, a.status), h('td', {}, ACTION_LABEL[a.action] + (a.image_missing ? ' · image file missing' : '')), h('td', {}, a.reason || (a.changes || []).join(', ') || '–')))))),
+      h('fieldset', {}, h('legend', {}, 'When an article, author or category already exists'), radio('skip', 'Keep what is on the site and only add what is missing (safe, recommended)'), radio('overwrite', 'Replace existing items with the version in this file')),
+      confirmRow, h('p', { class: 'muted' }, 'Before anything is written, the current content is saved automatically as a safety backup. The restore is applied all at once: if it fails, nothing changes. Addresses (slugs) are never duplicated.'), go);
+    sync();
+  });
+  const createNow = btn('Create a stored backup now', async (e) => { setBusy(e.target, true); try { await api('/backups', { method: 'POST', body: {} }); out.replaceChildren(msg('ok', 'Backup stored.')); await loadStored(); } catch (x) { out.replaceChildren(msg('err', x.message)); } setBusy(e.target, false); });
+  wrap.append(h('div', { class: 'card adm-panel' }, h('h3', {}, 'Backup'),
+    h('p', {}, 'Download all articles, SEO settings, categories, tags, authors, redirects and the image list as one JSON file. API key secrets are never included.'),
+    msg('warn', 'Image files are NOT inside the JSON file. They stay in R2 (or the database fallback) and need their own backup: download them from the Media library, or copy the R2 bucket. Without the files, restored articles keep their text and SEO data but lose their featured images.'),
+    h('div', { class: 'adm-actions' }, h('a', { class: 'btn btn-secondary', href: '/api/admin/export', download: '' }, 'Download full backup (JSON)'), createNow), out, stored,
+    h('p', { class: 'muted' }, 'Cloudflare D1 also keeps 30 days of point-in-time history (Time Travel) that you can restore from the Cloudflare dashboard.')),
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Restore from a backup'), h('p', {}, 'Choose a backup file you downloaded earlier. You will see a preview first; nothing is written until you press “Restore now”.'),
+      h('label', { class: 'field' }, 'Backup file (.json) ', file), preview));
+  await loadStored(); return wrap;
 }
 
 // ---------------------------------------------------------------- router

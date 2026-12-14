@@ -43,9 +43,10 @@ export async function makeAccess() {
   return { sign, fetchFn, TEAM, AUD, otherKey: other };
 }
 
-export async function makeEnv({ schema = true, vars = {} } = {}) {
+export async function makeEnv({ schema = true, vars = {}, access: shared } = {}) {
   clearSiteDataCache(); clearAuthCache();
-  const access = await makeAccess(); const DB = makeD1(); const MEDIA = makeR2();
+  const access = shared || await makeAccess(); // a shared issuer lets two environments trust one Access team
+  const DB = makeD1(); const MEDIA = makeR2();
   if (schema) await ensureSchema(DB);
   const ASSETS = { fetch: async (req) => { const u = new URL(typeof req === 'string' ? req : req.url); return u.pathname === '/_cms/site.json' ? new Response(JSON.stringify(SITE)) : new Response('Not found', { status: 404 }); } };
   const env = { DB, MEDIA, ASSETS, ACCESS_TEAM_DOMAIN: access.TEAM, ACCESS_AUD: access.AUD, ADMIN_EMAILS: 'owner@example.com', ...vars };

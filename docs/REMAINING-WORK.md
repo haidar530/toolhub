@@ -25,7 +25,7 @@ State: PR #10 (`claude/blog-cms`) is open, **not merged**, production unchanged.
 
 ## C. Known limitations of the CMS (also in KNOWN-LIMITATIONS.md)
 1. Basic rich-text editor (contenteditable); no revision history, autosave, comments or multi-user editing roles (every allowed admin has full rights).
-2. Backups are export-only (JSON/Markdown); restore through D1 Time Travel (30 days) or **Import** per article. Image files are not in the JSON.
+2. JSON backup/restore is implemented (preview, validation, duplicate protection, overwrite confirmation, automatic safety backup). Limits: image files are not in the JSON; 200 articles / 10 MB per restore; API keys and unreferenced image rows are not restored; untested on real D1 and on the free plan's CPU/query ceilings. D1 Time Travel (30 days) remains the disaster-recovery route.
 3. Public pages are cached 60 s, the blog sitemap 5 min; a change is not instant.
 4. Images without R2: stored in D1, 1.5 MB max each. SVG is not accepted.
 5. Images from other websites inside articles are removed (CSP would block them).
@@ -48,7 +48,7 @@ State: PR #10 (`claude/blog-cms`) is open, **not merged**, production unchanged.
 **Nothing blocking for the code as it stands.** The tool suite (108 published), tests (302 unit, 652 browser), legal pages and CMS are complete and on GitHub.
 Things worth doing **while an assistant with code access is still available** (each is a code change):
 1. **First real-Cloudflare shakedown.** Do the preview setup and report any error text; fixing mismatches needs code access. This is the most valuable use of remaining time.
-2. **A JSON backup restore/import button** (the one missing safety feature).
+2. ~~A JSON backup restore button~~ (done in this PR; needs the real-Cloudflare check like everything else, including a restore of your real content on the preview first).
 3. **Muse AI field mapping** once you know its payload format.
 4. **Domain switch follow-ups** that need code: absolute-URL `_redirects` for the old address, `site.config.js` brand/ID changes.
 5. Optional polish: tag management screen, author avatars, 301-redirect management UI, AdSense ID after approval.

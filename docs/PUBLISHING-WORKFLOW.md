@@ -20,8 +20,12 @@ Copy the finished article as Markdown or HTML, use **Import** (front matter line
 ## Existing file-based drafts
 The 15 drafts in `content/blog/*.md` are **not** in the database and stay unpublished. To use one: open the file on GitHub (web), copy its text, paste it into **Import**, edit, publish. They were written as drafts and must be reviewed before publishing; do not publish text you have not read.
 
-## Backups and recovery
-Dashboard → **Settings & backup → Download full backup (JSON)** regularly (for example monthly). Each article can also be exported as Markdown. D1 **Time Travel** (Cloudflare dashboard → D1 → database → Time Travel) restores the database to any minute in the last 30 days. The JSON export cannot be re-imported with a button; re-import individual articles through **Import**.
+## Backups and recovery (browser only)
+* **Settings & backup → Download full backup (JSON).** Do it monthly and before big changes. It contains articles, SEO data, authors, categories, tags and redirects, **not the image files** (see `ADMIN-SETUP.md`; keep your original images or copy the R2 bucket separately).
+* **Restore:** Settings & backup → *Restore from a backup* → pick the file → read the **preview** (new / identical / different / blocked, missing image files) → choose *only add what is missing* (default) or *replace existing* (needs a confirmation tick) → **Restore now**. A safety backup of the current content is stored automatically first and can be downloaded from the same page; invalid files are rejected without changing anything; duplicate addresses are never created.
+* **Individual articles:** each article can be exported as Markdown/HTML and re-imported with **Import**.
+* **Disasters:** Cloudflare D1 **Time Travel** (D1 → database → Time Travel) restores the whole database to any minute within 30 days.
+* Admins only: backup and restore need the same Cloudflare Access sign-in as the rest of the dashboard; API keys cannot use them.
 
 ## What still needs code changes (and so a developer or Claude Code)
 Changing the site design or navigation, adding tools, changing the CMS itself, adding the AdSense ID, or rebranding. Those need a pull request and a redeploy; writing and publishing does not.

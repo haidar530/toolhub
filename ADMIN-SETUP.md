@@ -88,10 +88,36 @@ If any of `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` or `ADMIN_EMAILS` is missing, `/adm
 * **Import** accepts pasted or uploaded Markdown (optional front matter: `title`, `description`, `keyword`, `tags`, `category`, `slug`) and HTML. Scripts, styles, iframes, forms and event handlers are stripped. You can also type or paste directly into the editor (paste inserts plain text).
 * Images must be uploaded to the **Media** library; images from other websites are removed (the site's security policy would block them anyway).
 
-## Backups
-* **Settings & backup → Download full backup (JSON)** exports all articles, taxonomy, authors and the media list (never API key hashes). Each article also has an **Export Markdown** link.
-* D1 keeps 30 days of point-in-time history (Time Travel) that you can restore from the dashboard (D1 → your database → Time Travel).
-* Image files are not inside the JSON backup; R2 holds them (or D1 in the fallback mode).
+## Backups and restore (Settings & backup)
+Everything below is restricted to signed-in administrators (the same Access check as the rest of the dashboard) and uses only D1, so it stays inside the free tier.
+
+**What a backup contains:** articles (text, SEO fields, status, dates, canonical/noindex, Open Graph, related tools), authors, categories, tags, slug redirects and the list of images (names, alt text, sizes). API key *hashes and secrets are never included*.
+
+**What it does NOT contain: the image files.** A backup JSON only lists the images. The files themselves live in your R2 bucket `toolhub-media` (or, without R2, in the D1 fallback table, which the JSON does not include either). Back them up separately:
+* Download important images from **Media** (open the image and save it), keep the originals you uploaded, and/or
+* Copy the bucket's objects (Cloudflare dashboard → R2 → `toolhub-media` → Objects) to your computer; keep the same file names.
+* When you restore, an article's featured image is re-linked **only if its file is still in storage** (or its row already exists). Otherwise the article is restored without the image and the preview tells you how many are missing. Re-upload the files and choose the image again.
+
+**Download a backup:** Settings & backup → *Download full backup (JSON)*. Do this regularly (for example monthly and before big edits). *Create a stored backup now* keeps a copy inside the database (the newest 10 are kept).
+
+**Restore, step by step**
+1. Settings & backup → *Restore from a backup* → choose the `.json` file (max 10 MB, max 200 articles per restore).
+2. The file is checked first. If it is not a ToolHub backup, is damaged, has duplicate addresses, bad slugs, invalid dates or unsupported image types, you get a clear error and **nothing is changed**.
+3. A **preview** shows how many articles, authors and categories are new, identical, different from what is on the site, or blocked, which fields differ, and how many image files are available. Nothing is written yet.
+4. Choose how to treat items that already exist:
+   * *Keep what is on the site and only add what is missing* (default, safe), or
+   * *Replace existing items with the version in this file*. This needs you to tick a confirmation box and confirm again in a browser prompt.
+5. Press **Restore now**. First the current content is saved automatically as a **safety backup** (listed under *Stored safety backups*; download it any time). Then the restore is applied in one transaction: if anything fails, nothing is changed.
+
+**Duplicates:** articles are matched by their address (slug). An identical article is left alone; a different one is skipped or, with confirmation, overwritten in place; an address that is already a redirect for another article is blocked; two entries with the same slug in one file make the file invalid. Authors and categories are matched by slug the same way. IDs from the file are never reused, so restoring never creates duplicate URLs.
+
+**Safety:** restored article text is sanitised exactly like new text (scripts, iframes, event handlers are removed), and API keys are never restored.
+
+**Limits (free-tier):** Cloudflare's free plan limits each request to a small amount of CPU time and a limited number of D1 queries. A restore uses about 20 D1 calls. Restores of a few dozen articles should be fine; very large backups may be rejected by Cloudflare. In that case split the file or use D1 Time Travel. Failed restores leave the site unchanged.
+
+**Other safety nets:** D1 **Time Travel** (D1 → your database → Time Travel) restores the whole database to any minute of the last 30 days. Use it for disasters; use the JSON restore for selective recovery or moving content between sites.
+
+**After upgrading from the first version:** open Settings & backup and press **Set up / update database** once. It adds the two backup tables (`backups`, `backup_parts`) and is safe to repeat.
 
 ## Changing the domain later (.com)
 1. Add the custom domain to the Pages project (Custom domains).
@@ -138,7 +164,7 @@ If any of `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` or `ADMIN_EMAILS` is missing, `/adm
 
 ## Database schema
 You do **not** run SQL by hand: pressing **Set up database** in the dashboard creates everything (safe to repeat). For reference, the tables are:
-`schema_info`, `authors`, `categories`, `tags`, `media`, `media_data` (image bytes, only used without R2), `articles`, `article_tags`, `slug_history`, `api_keys` (hashes only), `rate_limits`, `audit_log` — plus indexes `idx_articles_public`, `idx_articles_category`, `idx_articles_author`, `idx_article_tags_tag`. The exact statements are in `src/cms/schema.js` (all `CREATE TABLE IF NOT EXISTS`, schema version 1).
+`schema_info`, `authors`, `categories`, `tags`, `media`, `media_data` (image bytes, only used without R2), `articles`, `article_tags`, `slug_history`, `api_keys` (hashes only), `rate_limits`, `audit_log`, `backups` and `backup_parts` (stored safety backups) — plus indexes `idx_articles_public`, `idx_articles_category`, `idx_articles_author`, `idx_article_tags_tag`. The exact statements are in `src/cms/schema.js` (all `CREATE TABLE IF NOT EXISTS`, schema version 2).
 
 ## Testing on the preview deployment (dashboard only, no paid services)
 Goal: try the whole admin on `https://claude-blog-cms.toolhub-5a1.pages.dev` with throwaway data before touching production. Everything below is free. Do **not** add an R2 bucket.

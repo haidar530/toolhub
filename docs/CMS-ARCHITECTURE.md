@@ -28,7 +28,7 @@ browser/crawler ──► Cloudflare Pages
 The **page shell** is the real site header, footer, CSS and scripts. `scripts/build.js` renders it once into `dist/_cms/site.json` with `@@TOKEN@@` placeholders, together with the tool list (for internal links) and the security headers. Functions fill the tokens (everything escaped; the article body is inserted last). Redeploying the site refreshes the shell, so navigation or design changes reach blog pages automatically.
 
 ## Data model (`src/cms/schema.js`)
-`articles` (slug, title, excerpt, content_html, content_md, status draft|published, published_at, SEO fields, robots_index, related_tools, word_count), `authors`, `categories`, `tags` + `article_tags`, `media` (+ `media_data` for the D1 fallback), `slug_history` (301 redirects), `api_keys` (SHA-256 hash only), `rate_limits`, `audit_log`.
+`articles` (slug, title, excerpt, content_html, content_md, status draft|published, published_at, SEO fields, robots_index, related_tools, word_count), `authors`, `categories`, `tags` + `article_tags`, `media` (+ `media_data` for the D1 fallback), `slug_history` (301 redirects), `api_keys` (SHA-256 hash only), `rate_limits`, `audit_log`, `backups` + `backup_parts` (automatic and manual safety backups, stored in 400 KB chunks, newest 10 kept).
 * **Scheduling:** `status = 'published'` with a future `published_at`. Every public query adds `published_at <= now`, so no cron job is needed.
 * **Draft safety:** every public query filters on status and date; drafts have no public route.
 
@@ -46,3 +46,6 @@ The **page shell** is the real site header, footer, CSS and scripts. `scripts/bu
 
 ## Limitations
 See `KNOWN-LIMITATIONS.md` (CMS section).
+
+## Backup and restore (`src/cms/backup.js`)
+`GET /api/admin/export` builds the JSON. `POST /api/admin/restore/preview` validates and compares without writing. `POST /api/admin/restore` repeats validation and planning on the server (the browser's preview is never trusted), requires `confirm_overwrite: true` when `conflict: "overwrite"` would change existing records, stores a safety backup, then applies everything in **one D1 batch** (atomic). Records are matched by slug; backup IDs are never reused (references are resolved by slug/key through subqueries). All article HTML is re-sanitised; media rows are re-created only when the file exists in storage. Routes sit behind the same Access JWT + email allow-list + CSRF checks as every admin route; `/api/v1` has no such routes.

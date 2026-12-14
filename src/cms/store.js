@@ -160,7 +160,7 @@ export const audit = (db, actor, action, target = '') => db.prepare(`INSERT INTO
 export const recentAudit = async (db, n = 15) => (await db.prepare(`SELECT * FROM audit_log ORDER BY id DESC LIMIT ?`).bind(n).all()).results;
 export async function exportAll(db) {
   const all = async (t, cols = '*') => (await db.prepare(`SELECT ${cols} FROM ${t}`).all()).results;
-  return { format: 'toolhub-cms-backup', version: 1, exported_at: nowIso(), authors: await all('authors'), categories: await all('categories'), tags: await all('tags'), media: await all('media'), articles: await all('articles'), article_tags: await all('article_tags'), slug_history: await all('slug_history'),
+  return { format: 'toolhub-cms-backup', version: 2, exported_at: nowIso(), authors: await all('authors'), categories: await all('categories'), tags: await all('tags'), media: await all('media'), articles: await all('articles'), article_tags: await all('article_tags'), slug_history: await all('slug_history'),
     api_keys: await all('api_keys', 'id, name, prefix, scopes, created_at, last_used_at, revoked_at') /* key hashes are never exported */ };
 }
 

@@ -8,6 +8,7 @@ import { slugify, isValidSlug } from './slug.js';
 import { getSiteData, originOf } from './site-data.js';
 import { renderArticle, fillShell, fullTitle } from './render.js';
 import { htmlToText } from './sanitize.js';
+import * as B from './backup.js';
 
 const m = (pattern, path) => { const r = new RegExp('^' + pattern.replace(/:id/g, '(\\d+)') + '/?$').exec(path); return r ? r.slice(1) : null; };
 const need = (env) => { if (!env.DB) throw new V.HttpError(503, 'The database is not connected yet. Follow the setup guide (ADMIN-SETUP.md), then press “Set up database”.'); };
@@ -119,7 +120,26 @@ async function route({ request, env, url, path, method, actor, deps }) {
   if ((p = m('/api-keys/:id', path)) && method === 'DELETE') { await S.revokeApiKey(env.DB, Number(p[0])); await S.audit(env.DB, actor, 'apikey.revoke', `#${p[0]}`); return json({ ok: true }); }
   if (path === '/export' && method === 'GET') {
     await S.audit(env.DB, actor, 'export');
-    return new Response(JSON.stringify(await S.exportAll(env.DB), null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="toolhub-cms-backup-${new Date().toISOString().slice(0, 10)}.json"`, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' } });
+    return new Response(JSON.stringify(await B.buildBackup(env.DB), null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="toolhub-cms-backup-${new Date().toISOString().slice(0, 10)}.json"`, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' } });
+  }
+  // ---- restore (admin only; preview first, then apply with an automatic safety backup)
+  if (path === '/restore/preview' && method === 'POST') {
+    const b = await readJson(request, B.LIMITS.bodyBytes); if (b.error) return errorJson(400, b.error);
+    const parsed = B.parseBackup(b.value?.backup, { origins, toolSlugs: toolSlugs.size ? toolSlugs : undefined });
+    if (!parsed.data) return json({ ok: false, errors: parsed.errors, warnings: parsed.warnings });
+    const plan = await B.planRestore(env.DB, env, parsed.data);
+    return json({ ok: true, errors: [], warnings: parsed.warnings, exported_at: parsed.data.exported_at, version: parsed.data.version, ...B.publicPlan(plan) });
+  }
+  if (path === '/restore' && method === 'POST') {
+    const b = await readJson(request, B.LIMITS.bodyBytes); if (b.error) return errorJson(400, b.error);
+    return json(await B.restoreBackup(env.DB, env, b.value?.backup, { conflict: b.value?.conflict || 'skip', confirmOverwrite: b.value?.confirm_overwrite === true, actor, origins, toolSlugs: toolSlugs.size ? toolSlugs : undefined }));
+  }
+  if (path === '/backups' && method === 'GET') return json({ items: await B.listStoredBackups(env.DB), keep: B.LIMITS.keep });
+  if (path === '/backups' && method === 'POST') { const r = await B.storeBackup(env.DB, { reason: 'manual', actor }); await S.audit(env.DB, actor, 'backup.create', `#${r.id}`); return json(r, 201); }
+  if ((p = m('/backups/:id', path)) && method === 'GET') {
+    const body = await B.readStoredBackup(env.DB, Number(p[0])); if (body === null) return errorJson(404, 'Backup not found');
+    await S.audit(env.DB, actor, 'backup.download', `#${p[0]}`);
+    return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="toolhub-cms-stored-backup-${p[0]}.json"`, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' } });
   }
   return errorJson(404, 'Not found');
 }
