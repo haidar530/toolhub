@@ -3,6 +3,8 @@ import { validateSettings, applySiteSettings } from '../../src/config/site-setti
 import { site as built } from '../../src/config/site.config.js';
 import { brandInner } from '../../src/templates/html.js';
 import { renderArticle } from '../../src/cms/render.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const fresh = () => ({ ...built, name: 'ToolHubs24', logo: '/images/brand/toolhubs24-logo-600.png', logoHasName: true, logoMobile: '/images/brand/toolhubs24-icon-64.png', logoIcon: '/images/brand/toolhubs24-icon-192.png', schemaLogo: '/images/brand/toolhubs24-icon-512.png' });
 
@@ -37,5 +39,15 @@ describe('related tool cards in articles', () => {
   });
   it('renders no tool section when none are selected', () => {
     expect(renderArticle({ origin: 'https://toolhubs24.com', site, article: a, related: [], tools: [] }).body).not.toContain('Related tools');
+  });
+});
+
+describe('default social sharing image', () => {
+  it('is a 1200x630 JPEG under 150 KB and is the configured default', () => {
+    expect(built.defaultOgImage).toBe('/images/og-default.jpg');
+    const f = path.resolve(import.meta.dirname, '../../public', built.defaultOgImage.slice(1)); const b = fs.readFileSync(f);
+    expect(b.length).toBeLessThan(150 * 1024); expect([b[0], b[1], b[2]]).toEqual([0xff, 0xd8, 0xff]);
+    let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i++; continue; } const m = b[i + 1]; if (m >= 0xc0 && m <= 0xc3) { expect([b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]).toEqual([1200, 630]); break; } i += 2 + b.readUInt16BE(i + 2); }
+    expect(fs.existsSync(path.resolve(import.meta.dirname, '../../public/images/og-default.png'))).toBe(false);
   });
 });
