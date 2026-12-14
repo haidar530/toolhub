@@ -1,5 +1,5 @@
 // D1 schema. Every statement is idempotent, so "Set up database" in the admin dashboard can be pressed any number of times.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS schema_info (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, bio TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', avatar_media_id INTEGER, created_at TEXT NOT NULL)`,
@@ -23,6 +23,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS backups (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, articles INTEGER NOT NULL DEFAULT 0, parts INTEGER NOT NULL DEFAULT 1)`,
   `CREATE TABLE IF NOT EXISTS backup_parts (backup_id INTEGER NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (backup_id, seq))`,
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT '')`,
   `INSERT OR REPLACE INTO schema_info (key, value) VALUES ('version', '${SCHEMA_VERSION}')`,
 ];
 export async function ensureSchema(db) { await db.batch(SCHEMA.map((s) => db.prepare(s))); return SCHEMA_VERSION; }

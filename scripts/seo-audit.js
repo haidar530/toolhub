@@ -4,9 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tools, isPublished } from '../src/config/tools.registry.js';
 import { site } from '../src/config/site.config.js';
-const dist = path.resolve(import.meta.dirname, '../dist');
+const dist = process.env.DIST_DIR ? path.resolve(process.env.DIST_DIR) : path.resolve(import.meta.dirname, '../dist');
 const read = (p) => fs.readFileSync(path.join(dist, p), 'utf8');
-const origin = site.domain.replace(/\/$/, '');
+// the domain the site was actually built with (it can come from the SITE_DOMAIN variable)
+const builtDomain = (() => { try { return JSON.parse(read('_cms/site.json')).domain; } catch { return ''; } })();
+const origin = (builtDomain || site.domain).replace(/\/$/, '');
 const pubTools = tools.filter(isPublished), unpub = tools.filter((t) => !isPublished(t));
 const errs = [], warns = [], info = {};
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
@@ -37,8 +39,8 @@ for (const p of pages) {
   if (!/index,follow/.test(p.robots || '')) e(`robots meta is ${p.robots}`);
   for (const k of ['title', 'description', 'url', 'image', 'type', 'site_name']) if (!p.og[k]) e(`missing og:${k}`);
   if (p.og.url !== origin + p.url) e('og:url differs from canonical');
-  if (!p.og.image?.startsWith(origin)) e('og:image is not absolute on this origin');
-  if (p.og.image?.startsWith(origin) && !fs.existsSync(path.join(dist, p.og.image.slice(origin.length)))) e(`og:image file missing in dist: ${p.og.image}`);
+  if (!/^https:\/\//.test(p.og.image || '')) e('og:image is not an absolute https URL');
+  if (p.og.image?.startsWith(origin) && !p.og.image.startsWith(origin + '/media/') && !fs.existsSync(path.join(dist, p.og.image.slice(origin.length)))) e(`og:image file missing in dist: ${p.og.image}`);
   if (!p.tw.includes('card') || !p.tw.includes('image')) e('missing twitter card tags');
   for (const t of ['BreadcrumbList', 'WebApplication']) if (!p.ld.includes(t)) e(`missing ${t} JSON-LD`);
   if (p.ld.includes('INVALID')) e('invalid JSON-LD');

@@ -1,6 +1,6 @@
 // Public blog routes: /blog/, /blog/page/N/, /blog/category/<slug>/, /blog/<slug>/. Rendered on the server from D1 on every (cached) request.
 import * as S from './store.js';
-import { getSiteData, originOf } from './site-data.js';
+import { getSiteData, originOf, absUrl } from './site-data.js';
 import { renderListing, renderArticle, renderNotFound, fillShell, fullTitle } from './render.js';
 
 const PER_PAGE = 9;
@@ -8,7 +8,7 @@ const html = (s, status = 200, extra = {}) => new Response(s, { status, headers:
 const redirect = (to, status = 301) => new Response(null, { status, headers: { Location: to, 'Cache-Control': 'public, max-age=300' } });
 
 function page(site, shell, origin, r, status = 200) {
-  const v = { title: fullTitle(site, r.title), description: r.description, canonical: r.canonical || origin + '/blog/', image: r.image || origin + site.defaultOgImage, imageAlt: r.imageAlt || '', ogType: r.ogType, robots: r.robots, ogTitle: r.ogTitle ? fullTitle(site, r.ogTitle) : '', ogDescription: r.ogDescription, extraHead: r.extraHead, body: r.body };
+  const v = { title: fullTitle(site, r.title), description: r.description, canonical: r.canonical || origin + '/blog/', image: r.image || absUrl(origin, site.defaultOgImage), imageAlt: r.imageAlt || '', ogType: r.ogType, robots: r.robots, ogTitle: r.ogTitle ? fullTitle(site, r.ogTitle) : '', ogDescription: r.ogDescription, extraHead: r.extraHead, body: r.body };
   let out = fillShell(shell(r.current), v);
   return html(out, status, { ...(site.responseHeaders || {}), 'Cache-Control': status === 200 ? 'public, max-age=60, s-maxage=60' : 'no-store', ...(r.robots.startsWith('noindex') ? { 'X-Robots-Tag': 'noindex, follow' } : {}) });
 }

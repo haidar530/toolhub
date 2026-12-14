@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { site, siteTitle } from '../config/site.config.js';
+import { faviconType } from '../config/site-settings.js';
 import { ads, adsActive } from '../config/ads.config.js';
 import { categories } from '../config/categories.js';
 import { publishedInCategory } from '../config/tools.registry.js';
@@ -81,7 +82,7 @@ export const themeBootScript = themeBoot;
 
 /** Full HTML document. assets = { css, main, extraScripts[] } */
 export function page({ title, description, path: urlPath, body, assets, current = '', ld = [], og = {}, noindex = false, ogType = 'website', extraHead = '', canonical }) {
-  const full = title.includes(site.name) ? title : siteTitle(title);
+  const full = title.includes(site.name) || title === site.homeTitle ? title : siteTitle(title);
   const url = abs(canonical || urlPath);
   const image = abs(og.image || site.defaultOgImage);
   const pin = og.pinImage ? abs(og.pinImage) : abs(site.pinterestImage);
@@ -94,7 +95,7 @@ export function page({ title, description, path: urlPath, body, assets, current 
 <link rel="canonical" href="${esc(url)}">
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : '<meta name="robots" content="index,follow,max-image-preview:large">'}
 <meta name="theme-color" content="${site.theme.light.primary}">
-<link rel="icon" href="${esc(site.favicon)}" type="image/svg+xml">
+<link rel="icon" href="${esc(site.favicon)}" type="${faviconType(site.favicon)}">
 <link rel="apple-touch-icon" href="${esc(site.appleTouchIcon)}">
 <meta property="og:site_name" content="${esc(site.name)}"><meta property="og:type" content="${ogType}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">${og.noSize ? '' : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}${(og.imageAlt || !og.image) ? `<meta property="og:image:alt" content="${esc(og.imageAlt || `${site.name}: ${site.tagline}`)}">` : ''}<meta property="og:locale" content="${site.seo.locale}">
 <meta name="twitter:card" content="${site.seo.twitterCard}"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}">${og.imageAlt ? `<meta name="twitter:image:alt" content="${esc(og.imageAlt)}">` : ''}

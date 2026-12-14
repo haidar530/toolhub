@@ -59,7 +59,10 @@ Pages project → **Settings → Variables and Secrets → Add** (Production):
 | `ACCESS_TEAM_DOMAIN` | `toolhub.cloudflareaccess.com` (your team domain, no `https://`) | Text |
 | `ACCESS_AUD` | the AUD tag you copied | Secret |
 | `ADMIN_EMAILS` | your email address (several: separate with commas) | Text |
-| `SITE_URL` | optional: the public origin used in links and the sitemap, for example `https://www.example.com`. Defaults to the built-in site address | Text |
+| `SITE_URL` | the public origin used in links and the sitemap, for example `https://toolhub-5a1.pages.dev` now, `https://www.example.com` later. Defaults to the built-in site address | Text |
+| `SITE_DOMAIN` | the same value; used by the **build** for static pages (canonical URLs, sitemap, tools) | Text |
+| `SETTINGS_URL` | `https://toolhub-5a1.pages.dev/api/site-settings`: lets each build read Website settings (see `WEBSITE-SETTINGS.md`; set it after the first deployment of this version) | Text |
+| `DEPLOY_HOOK_URL` | optional: Cloudflare Pages deploy hook for the “Publish to all pages” button (`WEBSITE-SETTINGS.md`) | Secret |
 | `API_RATE_LIMIT_PER_MINUTE` | optional, default `60` | Text |
 
 Then **Deployments → latest deployment → Retry deployment** so the new bindings and variables take effect.
@@ -77,6 +80,7 @@ If any of `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` or `ADMIN_EMAILS` is missing, `/adm
 |---|---|
 | Daily writing and publishing (no Claude Code, no GitHub) | `docs/PUBLISHING-WORKFLOW.md` |
 | Connecting an external SEO/writing platform (Muse AI or similar) | `docs/MUSE-AI-INTEGRATION.md` and `docs/CMS-API.md` |
+| Rebranding without code (brand, logo, SEO defaults) and the dashboard publish workflow | `WEBSITE-SETTINGS.md` |
 | Moving to a custom domain and updating every SEO setting | `DOMAIN-MIGRATION.md` |
 | Everything still open, known limits and required configuration | `docs/REMAINING-WORK.md` and `KNOWN-LIMITATIONS.md` |
 
@@ -117,13 +121,11 @@ Everything below is restricted to signed-in administrators (the same Access chec
 
 **Other safety nets:** D1 **Time Travel** (D1 → your database → Time Travel) restores the whole database to any minute of the last 30 days. Use it for disasters; use the JSON restore for selective recovery or moving content between sites.
 
-**After upgrading from the first version:** open Settings & backup and press **Set up / update database** once. It adds the two backup tables (`backups`, `backup_parts`) and is safe to repeat.
+**After upgrading from an earlier version:** open Settings & backup and press **Set up / update database** once. It adds the backup tables (`backups`, `backup_parts`) and the Website settings table (`settings`) and is safe to repeat.
 
-## Changing the domain later (.com)
-1. Add the custom domain to the Pages project (Custom domains).
-2. In Pages **Settings → Variables and Secrets** set `SITE_DOMAIN` as a **build** variable and `SITE_URL` as a runtime variable to the new origin (for example `https://www.example.com`), and redeploy. Canonical URLs, the sitemaps, Open Graph and structured data all follow it.
-3. Update the Access application's domain to the new hostname.
-4. Follow `DOMAIN-MIGRATION.md` for redirects and Search Console.
+## Changing the brand or the domain later
+* **Brand, logo, favicon, contact email, social links, default SEO values:** Admin → **Website settings**, then **Publish to all pages**. See `WEBSITE-SETTINGS.md`.
+* **Domain:** change `SITE_DOMAIN` and `SITE_URL` in Cloudflare, add the new hostname to the Access application, rebuild. D1, R2 and articles are untouched. Full steps (redirects, Access, Search Console): `DOMAIN-MIGRATION.md`.
 
 ## Free-tier limits (as published by Cloudflare when this was written; please verify on the Cloudflare pricing pages)
 | Service | Free allowance (approx.) | Relevance |
@@ -159,12 +161,16 @@ Everything below is restricted to signed-in administrators (the same Access chec
 | `ADMIN_EMAILS` | yes | Comma-separated emails allowed in | `you@example.com` |
 | `SITE_URL` | no | Public origin used in canonical URLs, Open Graph and sitemap at runtime | `https://claude-blog-cms.toolhub-5a1.pages.dev` on preview |
 | `API_RATE_LIMIT_PER_MINUTE` | no (default 60) | | `60` |
-| `SITE_DOMAIN` | no, **build** variable | Changes the domain baked into the static pages at build time | `https://www.example.com` |
+| `SITE_DOMAIN` | recommended, **build** variable | The domain baked into the static pages at build time (also used at runtime when `SITE_URL` is empty) | `https://www.example.com` |
+| `SETTINGS_URL` | recommended, **build** variable | Public address the build reads Website settings from | `https://toolhub-5a1.pages.dev/api/site-settings` |
+| `DEPLOY_HOOK_URL` | optional, **secret** | Cloudflare Pages deploy hook used by “Publish to all pages” | `https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/…` |
+| `SETTINGS_OPTIONAL` | temporary | `1` lets a build continue with defaults if the settings cannot be loaded (first build only) | `1` |
+| `SITE_NAME`, `SITE_TAGLINE`, `SITE_DESCRIPTION`, `CONTACT_EMAIL` | optional | Fallback brand text when no dashboard setting exists | |
 `ASSETS` is provided by Pages automatically; do not create it.
 
 ## Database schema
 You do **not** run SQL by hand: pressing **Set up database** in the dashboard creates everything (safe to repeat). For reference, the tables are:
-`schema_info`, `authors`, `categories`, `tags`, `media`, `media_data` (image bytes, only used without R2), `articles`, `article_tags`, `slug_history`, `api_keys` (hashes only), `rate_limits`, `audit_log`, `backups` and `backup_parts` (stored safety backups) — plus indexes `idx_articles_public`, `idx_articles_category`, `idx_articles_author`, `idx_article_tags_tag`. The exact statements are in `src/cms/schema.js` (all `CREATE TABLE IF NOT EXISTS`, schema version 2).
+`schema_info`, `authors`, `categories`, `tags`, `media`, `media_data` (image bytes, only used without R2), `articles`, `article_tags`, `slug_history`, `api_keys` (hashes only), `rate_limits`, `audit_log`, `backups` and `backup_parts` (stored safety backups), `settings` (Website settings) — plus indexes `idx_articles_public`, `idx_articles_category`, `idx_articles_author`, `idx_article_tags_tag`. The exact statements are in `src/cms/schema.js` (all `CREATE TABLE IF NOT EXISTS`, schema version 2).
 
 ## Testing on the preview deployment (dashboard only, no paid services)
 Goal: try the whole admin on `https://claude-blog-cms.toolhub-5a1.pages.dev` with throwaway data before touching production. Everything below is free. Do **not** add an R2 bucket.
@@ -207,6 +213,7 @@ Bindings and variables only reach **new** deployments. Open **Deployments**, fin
 6. Upload a small PNG in **Media** (under 1.5 MB), set it as the featured image, add alt text.
 7. Optional: **API keys → create** (scopes `articles:read`, `articles:write`), then test with the examples in `docs/CMS-API.md` from any API tool. The key is shown once.
 8. Sign out/in with a different email (or a private window with an email not in `ADMIN_EMAILS`): it must be refused.
+9. **Verify Website settings** (see `WEBSITE-SETTINGS.md`): open `/api/site-settings` in a private window: it must show `{"settings":{},…}` without signing in. In **Website settings** set a test brand name (for example `Test Brand`), upload a small PNG as the logo and the sharing image, **Save**, then add the build variables `SETTINGS_URL` = `https://claude-blog-cms.toolhub-5a1.pages.dev/api/site-settings` (Preview; add `SETTINGS_OPTIONAL` = `1` for the very first build) and optionally `DEPLOY_HOOK_URL`. Press **Publish to all pages** (or Retry deployment). When the build finishes, the status box turns green; open the home page, a tool page and the article: the header, footer, `<title>` and `og:site_name` show `Test Brand` and the canonical URLs still use the preview domain. Reset the settings afterwards and publish again.
 
 **G. When finished**
 Preview data is throwaway: leave it, or delete the database later (D1 → `toolhub-cms-preview` → Settings → Delete). Nothing here touches production. Production setup (above) is only done after you approve the merge.

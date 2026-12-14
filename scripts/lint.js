@@ -1,7 +1,7 @@
 // Static checks on the built site (run `npm run build` first). Exits 1 on errors.
 import fs from 'node:fs';
 import path from 'node:path';
-const dist = path.resolve(import.meta.dirname, '../dist');
+const dist = process.env.DIST_DIR ? path.resolve(process.env.DIST_DIR) : path.resolve(import.meta.dirname, '../dist');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 const pages = walk(dist).filter((f) => f.endsWith('.html'));
 const errs = [], warns = [], titles = new Map(), descs = new Map();

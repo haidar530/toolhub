@@ -12,6 +12,7 @@ import { handlePublicApi } from '../../src/cms/publicApi.js';
 import { blogResponse } from '../../src/cms/blog.js';
 import { blogSitemap } from '../../src/cms/sitemap.js';
 import { serveMedia } from '../../src/cms/media.js';
+import { handleSiteSettings } from '../../src/cms/settings.js';
 import { serve } from '../../scripts/serve.js';
 const require = createRequire(import.meta.url);
 const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -40,6 +41,7 @@ const server = http.createServer(async (nreq, nres) => {
     const env = { ...T.env, SITE_URL: `http://localhost:${PORT}` };
     if (url.pathname.startsWith('/api/admin')) res = await handleAdminApi(req, env, deps);
     else if (url.pathname.startsWith('/api/v1')) res = await handlePublicApi(req, env);
+    else if (url.pathname === '/api/site-settings') res = await handleSiteSettings(req, env);
     else if (url.pathname === '/sitemap-blog.xml') res = await blogSitemap(req, env);
     else if (url.pathname.startsWith('/media/')) res = await serveMedia(req, env, url.pathname.slice(7));
     else if (url.pathname.startsWith('/blog')) res = await blogResponse(req, env);
@@ -54,9 +56,9 @@ const base = `http://localhost:${PORT}`;
 const browser = await pw.chromium.launch({ args: ['--no-sandbox'] });
 async function test(name, fn, { viewport = { width: 1280, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true }); const page = await context.newPage(); const errors = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/status of (415|401)/.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/status of (415|401|422)/.test(m.text())) errors.push('console: ' + m.text()); });
   page.on('dialog', (d) => d.accept()); // confirm() prompts
-  try { await fn(page, context); if (errors.length) throw new Error('runtime errors: ' + errors.join(' | ').slice(0, 300)); record('cms: ' + name, true); } catch (e) { record('cms: ' + name, false, String(e.message).split('\n')[0].slice(0, 300)); }
+  try { await fn(page, context).catch(async (e) => { if (process.env.CMS_DEBUG) console.log('DEBUG PAGE TEXT:', (await page.locator('body').innerText()).slice(0, 2500)); throw e; }); if (errors.length) throw new Error('runtime errors: ' + errors.join(' | ').slice(0, 300)); record('cms: ' + name, true); } catch (e) { record('cms: ' + name, false, String(e.message).split('\n')[0].slice(0, 300)); }
   await context.close();
 }
 const axe = async (p) => { await p.evaluate(axeSrc); return (await p.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0].target}`))); };
@@ -82,7 +84,7 @@ await test('admin is not reachable without signing in', async (p) => {
 });
 let slug;
 await test('admin: write, save, publish an article with the rich text editor', async (p, ctx) => {
-  await p.goto(base + '/admin/'); await p.locator('h2', { hasText: 'Manage your blog' }).waitFor(); eq(await p.locator('meta[name=robots]').getAttribute('content'), 'noindex,nofollow');
+  await p.goto(base + '/admin/'); await p.locator('h2', { hasText: 'Manage your website' }).waitFor(); eq(await p.locator('meta[name=robots]').getAttribute('content'), 'noindex,nofollow');
   await p.getByRole('button', { name: 'Set up database' }).waitFor({ timeout: 2000 }).catch(() => {}); // already set up by the test env
   await p.goto(base + '/admin/#/articles/new'); await p.getByLabel('Article title').fill('Compress images for the web');
   eq(await p.getByLabel('URL slug').inputValue(), 'compress-images-for-the-web', 'slug is generated from the title');
@@ -157,6 +159,33 @@ await test('admin: backup download, validation, preview, restore and overwrite c
 });
 await test('admin: backup and restore are not available to anonymous visitors', async (p) => {
   for (const [m, u] of [['get', '/api/admin/export'], ['get', '/api/admin/backups'], ['post', '/api/admin/restore'], ['post', '/api/admin/restore/preview']]) { const r = await p.request[m](base + u + '?anon=1', { headers: { 'X-Requested-With': 'toolhub-admin', 'X-Test-Anon': '1' }, data: m === 'post' ? {} : undefined }); eq(r.status(), 401, `${m} ${u}`); }
+});
+await test('admin: Website settings — brand, logo upload, SEO defaults, social links, validation and publishing status', async (p) => {
+  const H = { 'X-Requested-With': 'toolhub-admin' };
+  await p.goto(base + '/admin/#/website'); await p.getByRole('heading', { name: 'Website settings' }).waitFor();
+  ok(await p.getByRole('link', { name: 'Website settings' }).first().isVisible(), 'nav link');
+  ok(await p.getByRole('button', { name: 'Publish to all pages' }).isDisabled(), 'publish needs the deploy hook secret'); ok((await p.locator('.adm-panel').first().innerText()).includes('DEPLOY_HOOK_URL'), 'explains the deploy hook');
+  ok((await p.locator('main, #admin-root').first().innerText()).includes(`Domain used for canonical URLs, sitemaps and structured data: ${base}`), 'shows the primary domain from the environment variable');
+  await p.getByLabel('Brand name').fill('Acme Utilities'); await p.getByLabel('Tagline').fill('Handy tools'); await p.getByLabel('Contact email').fill('not-an-email');
+  await p.getByLabel('Default SEO title').fill('Acme Utilities – Free Online Tools'); await p.getByLabel('Default meta description').fill('Acme Utilities offers free online tools.'); await p.getByLabel('Twitter', { exact: false }).first().fill('https://x.com/acme');
+  await p.getByRole('button', { name: 'Save settings' }).click(); await p.locator('.status.err', { hasText: 'Contact email is not a valid email address' }).waitFor();
+  eq((await (await p.request.get(base + '/api/admin/settings', { headers: H })).json()).settings.brandName, undefined, 'nothing saved while invalid');
+  await p.getByLabel('Contact email').fill('hello@acme.example');
+  await p.getByLabel('Upload logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(PNG) }); await p.getByRole('button', { name: 'Upload image' }).first().click(); await p.locator('.status.ok', { hasText: 'Uploaded' }).first().waitFor();
+  const logoPath = await p.getByLabel('Logo (path or https address)').inputValue(); ok(/^\/media\/\d{4}\/[a-f0-9]{24}-logo\.png$/.test(logoPath), 'logo path from upload ' + logoPath);
+  await p.getByRole('button', { name: 'Save settings' }).click(); await p.locator('.status.ok', { hasText: 'Settings saved' }).waitFor();
+  ok((await p.locator('.status.warn', { hasText: 'not on the live pages yet' }).count()) === 1, 'unpublished changes are flagged'); ok((await p.locator('.status.warn', { hasText: 'social sharing image' }).count()) === 1, 'warns about the missing sharing image');
+  const saved = (await (await p.request.get(base + '/api/admin/settings', { headers: H })).json()).settings; eq(saved.brandName, 'Acme Utilities'); eq(saved.logo, logoPath); eq(saved.social.twitter, 'https://x.com/acme'); eq(saved.contactEmail, 'hello@acme.example');
+  await p.reload(); await p.getByRole('heading', { name: 'Website settings' }).waitFor(); eq(await p.getByLabel('Brand name').inputValue(), 'Acme Utilities', 'values persist after reload'); eq(await p.getByLabel('Logo (path or https address)').inputValue(), logoPath);
+  ok((await axe(p)).length === 0, 'website settings page has no serious axe violations');
+  // the public endpoint the build reads shows the same values, without signing in
+  const pub = await (await p.request.get(base + '/api/site-settings')).json(); eq(pub.settings.brandName, 'Acme Utilities');
+  await p.getByRole('button', { name: 'Reset to built-in defaults' }).click(); await p.locator('.status.ok', { hasText: 'Settings reset to the built-in defaults' }).waitFor(); eq(await p.getByLabel('Brand name').inputValue(), '');
+});
+await test('admin: website settings are not available to anonymous visitors', async (p) => {
+  const H = { 'X-Requested-With': 'toolhub-admin' };
+  for (const [m, u] of [['get', '/api/admin/settings'], ['put', '/api/admin/settings'], ['post', '/api/admin/settings/publish']]) { const r = await p.request[m](base + u + '?anon=1', { headers: H, data: m === 'get' ? undefined : { settings: { brandName: 'Evil' } } }); eq(r.status(), 401, `${m} ${u}`); }
+  eq((await (await p.request.get(base + '/api/admin/settings', { headers: H })).json()).settings.brandName, undefined, 'unchanged');
 });
 await browser.close(); server.close(); staticServer.close();
 const failed = results.filter((r) => r.name.startsWith('cms:') && !r.ok); console.log(`\n${results.length - failed.length}/${results.length} passed`);

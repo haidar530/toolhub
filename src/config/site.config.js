@@ -1,4 +1,6 @@
-// Central site configuration. Rebrand by editing this file (and public/images/logo.svg, public/favicon.svg).
+// Central site configuration (built-in defaults). Rebrand WITHOUT editing code: use Website Settings in the admin dashboard and the SITE_DOMAIN / SITE_* variables (see WEBSITE-SETTINGS.md).
+// Editing this file still works for permanent changes (and public/images/logo.svg, public/favicon.svg).
+import { applySiteSettings, envSettings, normalizeDomain, validateSettings } from './site-settings.js';
 // "ToolHub" is a TEMPORARY development name; availability as a brand / trademark has NOT been checked.
 export const site = {
   name: 'ToolHub',
@@ -11,7 +13,7 @@ export const site = {
   defaultOgImage: '/images/og-default.png', // 1200x630 (generated at build time)
   pinterestImage: '/images/pin-default.png', // 1000x1500 (2:3, generated at build time)
   // Production origin used for canonical URLs, sitemap and Open Graph. Change when a custom domain is bought.
-  domain: (typeof process !== 'undefined' && process.env && process.env.SITE_DOMAIN) || 'https://toolhub-5a1.pages.dev', // set the SITE_DOMAIN build variable in Cloudflare Pages to change it without editing code
+  domain: 'https://toolhub-5a1.pages.dev', // overridden by the SITE_DOMAIN build variable in Cloudflare Pages (no code change needed)
   contactEmail: 'frazhaidarrajpoot@gmail.com',
   social: {
     // Leave empty until real profiles exist. Empty values are not rendered.
@@ -30,4 +32,14 @@ export const site = {
   copyrightStart: 2026,
   legalLastUpdated: '2026-12-10', // used for sitemap lastmod of the essential pages; each page also shows its own date (src/content/legal.js)
 };
-export const siteTitle = (t) => (t ? t + site.seo.titleSuffix.replace('{name}', site.name) : `${site.name} – ${site.tagline}`);
+
+
+// ---- build-time overrides (Node only): SITE_DOMAIN, SITE_NAME/SITE_TAGLINE/SITE_DESCRIPTION/CONTACT_EMAIL, then the dashboard settings passed in by scripts/build.js
+{
+  const env = typeof process !== 'undefined' && process.env ? process.env : {};
+  const d = normalizeDomain(env.SITE_DOMAIN); if (d) site.domain = d;
+  const apply = (raw, where) => { const r = validateSettings(raw); if (r.errors.length) throw new Error(`Invalid ${where}: ${r.errors.map((e) => e.message).join('; ')}`); applySiteSettings(site, r.value); };
+  apply(envSettings(env), 'SITE_* environment variables');
+  if (env.SITE_SETTINGS_JSON) apply(JSON.parse(env.SITE_SETTINGS_JSON), 'dashboard settings');
+}
+export const siteTitle = (t) => (t ? t + site.seo.titleSuffix.replace('{name}', site.name) : site.homeTitle || `${site.name} – ${site.tagline}`);

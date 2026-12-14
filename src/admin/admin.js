@@ -29,9 +29,9 @@ function dialog(title, content, { wide } = {}) {
 }
 
 // ---------------------------------------------------------------- layout
-const ROUTES = [['', 'Dashboard'], ['articles', 'Articles'], ['media', 'Media'], ['people', 'Authors & categories'], ['api', 'API keys'], ['settings', 'Settings & backup']];
+const ROUTES = [['', 'Dashboard'], ['articles', 'Articles'], ['media', 'Media'], ['people', 'Authors & categories'], ['website', 'Website settings'], ['api', 'API keys'], ['settings', 'Settings & backup']];
 function shell(active, ...content) {
-  root.replaceChildren(h('div', { class: 'adm-bar' }, h('h2', {}, 'Manage your blog'), h('div', {}, h('a', { class: 'btn btn-secondary btn-sm', href: '/blog/' }, 'View blog'))),
+  root.replaceChildren(h('div', { class: 'adm-bar' }, h('h2', {}, 'Manage your website'), h('div', {}, h('a', { class: 'btn btn-secondary btn-sm', href: '/blog/' }, 'View blog'))),
     h('nav', { class: 'adm-nav', 'aria-label': 'Admin sections' }, ROUTES.map(([r, t]) => h('a', { href: '#/' + r, ...(active === r ? { 'aria-current': 'page' } : {}) }, t))), h('div', { style: { marginTop: '1rem' } }, content));
 }
 async function loadRefs(force) {
@@ -232,6 +232,48 @@ async function viewSettings() {
     h('div', { class: 'card adm-panel' }, h('h3', {}, 'Sitemaps'), h('p', {}, 'The blog sitemap is generated live from the published articles and updates automatically when you publish, edit or unpublish:'), h('p', {}, h('a', { href: '/sitemap-blog.xml', target: '_blank', rel: 'noopener' }, `${st.siteUrl}/sitemap-blog.xml`))));
 }
 
+// ---------------------------------------------------------------- website settings (brand, logo, SEO defaults)
+const SOCIALS = [['pinterest', 'Pinterest'], ['twitter', 'X (Twitter)'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['tiktok', 'TikTok']];
+async function viewWebsite() {
+  const st = await api('/settings'); const S = st.settings, D = st.defaults, social = S.social || {};
+  const inp = (v, ph, extra = {}) => h('input', { type: 'text', value: v || '', placeholder: ph || '', autocomplete: 'off', ...extra });
+  const brand = inp(S.brandName, D.name, { maxlength: 60 }), tagline = inp(S.tagline, D.tagline, { maxlength: 120 }), email = inp(S.contactEmail, D.contactEmail, { type: 'email', maxlength: 120 });
+  const seoTitle = inp(S.seoTitle, 'Used as the home page title and as the fallback title', { maxlength: 90 }), meta = h('textarea', { rows: 3, maxlength: 200, placeholder: D.description }, S.metaDescription || '');
+  const counter = (el, max) => { const c = h('span', { class: 'hint' }); const up = () => { c.textContent = `${el.value.length}/${max}`; }; el.addEventListener('input', up); up(); return c; };
+  const imageField = (key, label, hint) => {
+    const path = inp(S[key], D[key === 'ogImage' ? 'defaultOgImage' : key], { 'aria-label': `${label} (path or https address)` }), file = h('input', { type: 'file', accept: key === 'ogImage' ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,image/gif', 'aria-label': `Upload ${label.toLowerCase()}` }), out = h('div', {});
+    const prev = h('img', { alt: '', class: 'adm-preview', style: { maxHeight: '64px', maxWidth: '240px', display: 'none' } }); const show = () => { const v = path.value.trim() || ''; if (v.startsWith('/')) { prev.src = v; prev.style.display = ''; } else prev.style.display = 'none'; }; path.addEventListener('input', show); show();
+    const up = btn('Upload image', async () => { if (!file.files[0]) { out.replaceChildren(msg('warn', 'Choose an image file first.')); return; } setBusy(up, true); const fd = new FormData(); fd.append('file', file.files[0]); fd.append('alt', label); try { const r = await api('/media', { method: 'POST', form: fd }); path.value = r.url; show(); file.value = ''; out.replaceChildren(msg('ok', 'Uploaded. Press “Save settings” to use it.')); } catch (x) { out.replaceChildren(msg('err', x.message)); } setBusy(up, false); });
+    return { key, path, el: h('div', { class: 'field' }, h('label', {}, label, path), h('span', { class: 'hint' }, hint), h('div', { class: 'adm-actions' }, file, up), prev, out) };
+  };
+  const logo = imageField('logo', 'Logo', 'Shown in the header, footer and structured data. Square images work best (shown at 34 × 34 px). Upload PNG, JPG, WebP or GIF, or paste a path/https address (SVG addresses are allowed).');
+  const fav = imageField('favicon', 'Favicon', 'The small browser-tab icon. A square PNG (at least 48 × 48 px) works everywhere.');
+  const og = imageField('ogImage', 'Default social sharing image', 'Used when a page has no image of its own. 1200 × 630 px PNG/JPG/WebP. When set, it also replaces the built-in category sharing images (which show the old brand).');
+  const soc = Object.fromEntries(SOCIALS.map(([k]) => [k, inp(social[k], 'https://')]));
+  const out = h('div', { 'aria-live': 'polite' }), statusBox = h('div', {});
+  const collect = () => { const o = {}; for (const [k, el] of [['brandName', brand], ['tagline', tagline], ['contactEmail', email], ['seoTitle', seoTitle], ['metaDescription', meta]]) if (el.value.trim()) o[k] = el.value.trim(); for (const f of [logo, fav, og]) if (f.path.value.trim()) o[f.key] = f.path.value.trim(); const s = {}; for (const [k, el] of Object.entries(soc)) if (el.value.trim()) s[k] = el.value.trim(); if (Object.keys(s).length) o.social = s; return o; };
+  const renderStatus = (st2) => {
+    const pub = st2.published, dom = st2.domain;
+    statusBox.replaceChildren(
+      h('div', { class: 'card adm-panel' }, h('h3', {}, 'Publishing status'),
+        pub.upToDate ? msg('ok', `The live website uses these settings${pub.builtAt ? ` (built ${fmt(pub.builtAt)})` : ''}.`) : msg('warn', 'Saved settings are not on the live pages yet. Static pages, the header/footer, the tool pages and the sitemap are rebuilt when you publish.'),
+        h('p', { class: 'hint' }, 'The blog list and articles read their text from the database, but the header, footer, title format and sharing images come from the last build, so publish after saving.'),
+        h('div', { class: 'adm-actions' }, btn('Publish to all pages', async (e) => { setBusy(e.target, true); try { const r = await api('/settings/publish', { method: 'POST', body: {} }); statusBox.prepend(msg('ok', r.message)); } catch (x) { statusBox.prepend(msg('err', x.message)); } setBusy(e.target, false); }, 'btn-primary', st2.canPublish ? {} : { disabled: true, title: 'Add the DEPLOY_HOOK_URL secret first' })),
+        st2.canPublish ? null : h('p', { class: 'hint' }, 'Publishing from this button needs a Cloudflare Pages deploy hook saved as the DEPLOY_HOOK_URL secret (free, see WEBSITE-SETTINGS.md). Until then use Cloudflare → Workers & Pages → your project → Deployments → “Retry deployment”.')),
+      h('div', { class: 'card adm-panel' }, h('h3', {}, 'Primary domain (set in Cloudflare, not here)'),
+        h('ul', {}, h('li', {}, `Domain used for canonical URLs, sitemaps and structured data: ${dom.runtime}`), h('li', {}, `Domain the static pages were built for: ${dom.built || 'unknown'}`), h('li', {}, `Source: ${dom.variable}`), h('li', {}, `Build reads these settings from: ${st2.settingsUrl}`)),
+        h('p', { class: 'hint' }, 'To change the domain, edit the SITE_DOMAIN and SITE_URL variables in Cloudflare Pages and rebuild. Your articles, images and database stay as they are. See DOMAIN-MIGRATION.md.')),
+      ...(st2.warnings || []).map((w) => msg('warn', w)));
+  };
+  renderStatus(st);
+  const save = btn('Save settings', async () => { setBusy(save, true); out.replaceChildren(); try { const r = await api('/settings', { method: 'PUT', body: { settings: collect() } }); out.replaceChildren(msg('ok', 'Settings saved. Press “Publish to all pages” to put them on the live pages.')); renderStatus(r); } catch (x) { out.replaceChildren(msg('err', x.message, (x.details || []).map((d) => d.message))); } setBusy(save, false); }, 'btn-primary');
+  const reset = btn('Reset to built-in defaults', async () => { if (!confirm('Remove all saved website settings and go back to the built-in defaults? Nothing changes on the live pages until you publish.')) return; try { const r = await api('/settings', { method: 'PUT', body: { settings: {} } }); await viewWebsite(); root.append(msg('ok', 'Settings reset to the built-in defaults.')); } catch (x) { out.replaceChildren(msg('err', x.message)); } });
+  shell('website', h('h2', {}, 'Website settings'), h('p', { class: 'hint' }, 'Rebrand the whole site without changing any code. Leave a field empty to use the built-in default shown in grey. Last saved: ' + (st.updated_at ? `${fmt(st.updated_at)} by ${st.updated_by || 'unknown'}` : 'never') + '.'), statusBox,
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Brand'), field('Brand name', brand), field('Tagline', tagline, 'Shown in the browser title of pages that have no title of their own.'), field('Contact email', email, 'Shown in the footer, legal pages and structured data. Visible to everyone.'), logo.el, fav.el),
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Default SEO'), field('Default SEO title', seoTitle, 'Home page title and fallback title. Aim for under 60 characters.'), h('div', { class: 'field' }, h('label', {}, 'Default meta description', meta), counter(meta, 200), h('span', { class: 'hint' }, 'Used on the home page and wherever a page has none. Aim for 70–160 characters.')), og.el),
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Social media links'), h('p', { class: 'hint' }, 'Only profiles you fill in appear in the footer and in the structured data (sameAs). Use full https:// addresses.'), ...SOCIALS.map(([k, l]) => field(l, soc[k]))),
+    h('div', { class: 'adm-actions' }, save, reset), out);
+}
 
 // ---------------------------------------------------------------- backup and restore
 const ACTION_LABEL = { new: 'New', conflict: 'Differs from current', unchanged: 'Identical', blocked: 'Blocked' };
@@ -304,6 +346,7 @@ async function render() {
     else if (parts[0] === 'media') await viewMedia();
     else if (parts[0] === 'people') await viewPeople();
     else if (parts[0] === 'api') await viewApi();
+    else if (parts[0] === 'website') await viewWebsite();
     else if (parts[0] === 'settings') await viewSettings();
     else await viewDashboard();
   } catch (e) { shell('', msg('err', e.message, e.details)); }

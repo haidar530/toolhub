@@ -9,6 +9,7 @@ import { getSiteData, originOf } from './site-data.js';
 import { renderArticle, fillShell, fullTitle } from './render.js';
 import { htmlToText } from './sanitize.js';
 import * as B from './backup.js';
+import { handleAdminSettings } from './settings.js';
 
 const m = (pattern, path) => { const r = new RegExp('^' + pattern.replace(/:id/g, '(\\d+)') + '/?$').exec(path); return r ? r.slice(1) : null; };
 const need = (env) => { if (!env.DB) throw new V.HttpError(503, 'The database is not connected yet. Follow the setup guide (ADMIN-SETUP.md), then press “Set up database”.'); };
@@ -43,6 +44,8 @@ async function route({ request, env, url, path, method, actor, deps }) {
     const recent = await S.listArticles(env.DB, { status: 'all', perPage: 6, light: true });
     return json({ stats: await S.dashboardStats(env.DB), recent: recent.items, audit: await S.recentAudit(env.DB) });
   }
+  // ---- website settings (brand, logo, SEO defaults) and publishing them to every page
+  { const r = await handleAdminSettings({ path, method, request, env, actor, deps, readJson, audit: S.audit }); if (r) return r; }
   // ---- articles
   if (path === '/articles' && method === 'GET') {
     const s = url.searchParams;

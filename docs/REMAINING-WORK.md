@@ -12,7 +12,8 @@ State: PR #10 (`claude/blog-cms`) is open, **not merged**, production unchanged.
 | 5 | Optional: test first on the preview deployment with `toolhub-cms-preview` | | "Testing on the preview deployment" |
 | 6 | Optional and **paid-method-gated**: R2 bucket `toolhub-media` bound as `MEDIA` | | Step 3 (needs your approval) |
 | 7 | Submit `/sitemap.xml` and `/sitemap-blog.xml` in Search Console | | PUBLISHING-WORKFLOW |
-| 8 | Decide brand, buy domain, attach it, set `SITE_DOMAIN` + `SITE_URL`, redirect old address | | DOMAIN-MIGRATION |
+| 8 | Decide brand, buy domain, attach it, set `SITE_DOMAIN` + `SITE_URL`, update Access, redirect/Search Console | | DOMAIN-MIGRATION |
+| 8a | Brand, logo, favicon, SEO defaults: Admin → Website settings, then Publish (needs `SETTINGS_URL`, optional `DEPLOY_HOOK_URL`) | | WEBSITE-SETTINGS |
 | 9 | Manual W3C validation of `/blog/`, an article page and `/admin/` (validator unreachable from the build environment) | | |
 | 10 | Legal review of Privacy/Terms/Disclaimer by a qualified person (not done; drafts are not legal advice) | | TEST-REPORT |
 | 11 | AdSense/analytics: only after domain + consent management decisions | | ADSENSE-CHECKLIST |
@@ -50,6 +51,6 @@ Things worth doing **while an assistant with code access is still available** (e
 1. **First real-Cloudflare shakedown.** Do the preview setup and report any error text; fixing mismatches needs code access. This is the most valuable use of remaining time.
 2. ~~A JSON backup restore button~~ (done in this PR; needs the real-Cloudflare check like everything else, including a restore of your real content on the preview first).
 3. **Muse AI field mapping** once you know its payload format.
-4. **Domain switch follow-ups** that need code: absolute-URL `_redirects` for the old address, `site.config.js` brand/ID changes.
+4. **Domain/brand follow-ups** that still need a code change: redirecting the old `pages.dev` host, replacing apple-touch/PWA icons and the built-in sharing images (`scripts/make-brand-assets.mjs`), the owner/country wording in `src/content/legal.js`, verification meta tags. Everything else is dashboard-only (`WEBSITE-SETTINGS.md`).
 5. Optional polish: tag management screen, author avatars, 301-redirect management UI, AdSense ID after approval.
 Routine publishing, image uploads, SEO edits, scheduling, backups and API keys do **not** need code access.

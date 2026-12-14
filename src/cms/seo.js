@@ -42,7 +42,7 @@ export function seoChecks(a) {
     ...(kw ? [{ id: 'kw-title', ok: has(title), msg: 'Focus keyword appears in the SEO title' }, { id: 'kw-desc', ok: has(desc), msg: 'Focus keyword appears in the meta description' }, { id: 'kw-slug', ok: String(a.slug || '').includes(kw.replace(/\s+/g, '-')), msg: 'Focus keyword appears in the URL slug' }, { id: 'kw-intro', ok: has(firstPara), msg: 'Focus keyword appears in the first paragraph' }] : []),
     { id: 'img', ok: !!a.featured_media_id || !!a.image_url, msg: a.featured_media_id || a.image_url ? 'Featured image set' : 'Add a featured image' },
     { id: 'alt', ok: !(a.featured_media_id || a.image_url) || !!(a.image_alt || '').trim(), msg: 'Featured image has alt text' },
-    { id: 'links', ok: internal >= 1 || (a.related_tools || []).length >= 1, msg: 'Links to at least one ToolHub page or tool' },
+    { id: 'links', ok: internal >= 1 || (a.related_tools || []).length >= 1, msg: 'Links to at least one page or tool on this site' },
     { id: 'len', ok: words >= 300, msg: `Article length ${words} words (aim for 300 or more)` },
   ];
 }

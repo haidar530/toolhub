@@ -17,7 +17,7 @@ globalThis.regeneratorRuntime ||= regeneratorRuntime; // required by fontkit's I
 export async function convertDocx(bytes, { loadFont, convertImage, title } = {}) {
   const report = { unsupported: new Set(), imagesDrawn: 0, imagesSkipped: 0, imageTypesSkipped: new Set(), notes: new Set(), counts: {}, fonts: new Map(), pages: 0 };
   const model = parseDocx(bytes, { report });
-  const pdf = await PDFDocument.create(); pdf.registerFontkit(fontkit); if (title) pdf.setTitle(title); pdf.setProducer('ToolHub Word to PDF'); pdf.setCreator('ToolHub');
+  const pdf = await PDFDocument.create(); pdf.registerFontkit(fontkit); if (title) pdf.setTitle(title); pdf.setProducer('Generated in the browser'); pdf.setCreator('');
   const fm = new FontManager(pdf, loadFont, report);
 
   // 1. fonts: collect every (font, style, text) that will be drawn, then load what is needed
