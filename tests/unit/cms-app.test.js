@@ -62,7 +62,7 @@ describe('articles: draft, publish, SEO, schedule, unpublish', () => {
     expect(html).toContain('content="index,follow,max-image-preview:large"'); expect(html).toContain('<meta name="description" content="Learn how to compress images'); expect(html).toContain('property="og:type" content="article"');
     expect(html).toContain('"@type":"BlogPosting"'); expect(html).toContain('"@type":"BreadcrumbList"'); expect(html).toContain('<h1>How to compress images</h1>'); expect(html).toContain('href="/image-tools/image-compressor/"');
     expect(r.headers.get('Content-Security-Policy')).toContain("default-src 'self'"); expect(r.headers.get('X-Frame-Options')).toBe('DENY');
-    expect(html).toContain('Try the tools'); expect(html).toContain('Image Compressor'); expect(html).toContain('Home'); expect(html).not.toContain('@@');
+    expect(html).toContain('Related tools'); expect(html).toContain('Use Tool'); expect(html).toContain('href="/image-tools/image-compressor/"'); expect(html).toContain('Image Compressor'); expect(html).toContain('Home'); expect(html).not.toContain('@@');
     const list = await page('/blog/'); expect(list.html).toContain('How to compress images'); expect(list.html).toContain('href="/blog/how-to-compress-images/"');
   });
   it('sitemap follows publish, update and unpublish', async () => {

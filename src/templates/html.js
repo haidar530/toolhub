@@ -15,6 +15,14 @@ export const abs = (p) => (/^https?:/.test(p) ? p : site.domain.replace(/\/$/, '
 export const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
 const iconCache = {};
+/** Inside the header/footer brand link. The built-in logo already contains the brand name, so it is shown alone (with the name as alt text); a custom logo is shown with the name beside it. */
+export function brandInner() {
+  if (site.logoHasName) {
+    const img = `<img class="brand-logo" src="${esc(site.logo)}" alt="${esc(site.name)}" width="163" height="48">`;
+    return site.logoMobile ? `<picture><source media="(max-width:380px)" srcset="${esc(site.logoMobile)}">${img}</picture>` : img;
+  }
+  return `<img src="${esc(site.logo)}" alt="" width="34" height="34"><span>${esc(site.name)}</span>`;
+}
 export function icon(name, cls = 'icon') {
   if (!iconCache[name]) {
     const f = path.resolve('node_modules/lucide-static/icons', name + '.svg');
@@ -54,7 +62,7 @@ export function header(current = '') {
   const cur = (p) => (current === p ? ' aria-current="page"' : '');
   return `<a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header"><div class="container header-inner">
-<a class="brand" href="/" aria-label="${esc(site.name)} home"><img src="${esc(site.logo)}" alt="" width="34" height="34"><span>${esc(site.name)}</span></a>
+<a class="brand${site.logoHasName ? ' brand-logo-only' : ''}" href="/" aria-label="${esc(site.name)} home">${brandInner()}</a>
 <nav class="nav" id="site-nav" aria-label="Main">
 <a href="/"${cur('/')}>Home</a><a href="/tools/"${cur('/tools/')}>All Tools</a>
 <div class="dropdown"><button class="nav-btn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="cat-menu">Categories <span class="chev">${icon('chevron-down')}</span></button><div class="dropdown-menu" id="cat-menu">${navCats()}</div></div>
@@ -70,7 +78,7 @@ export function header(current = '') {
 export function footer() {
   const socials = Object.entries(site.social).filter(([, v]) => v).map(([k, v]) => `<li><a href="${esc(v)}" rel="noopener me" target="_blank">${esc(k[0].toUpperCase() + k.slice(1))}</a></li>`).join('');
   return `<footer class="site-footer"><div class="container"><div class="footer-grid">
-<div><a class="brand" href="/"><img src="${esc(site.logo)}" alt="" width="34" height="34"><span>${esc(site.name)}</span></a><p class="muted" style="margin-top:.8rem">${esc(site.description)}</p></div>
+<div><a class="brand${site.logoHasName ? ' brand-logo-only' : ''}" href="/" aria-label="${esc(site.name)} home">${brandInner()}</a><p class="muted" style="margin-top:.8rem">${esc(site.description)}</p></div>
 <div><h2>Quick links</h2><ul><li><a href="/">Home</a></li><li><a href="/tools/">All tools</a></li><li><a href="/blog/">Blog</a></li><li><a href="/about/">About us</a></li><li><a href="/contact/">Contact us</a></li>${socials}</ul></div>
 <div><h2>Tool categories</h2><ul>${categories.map((c) => `<li><a href="/${c.slug}/">${esc(c.name)}</a></li>`).join('')}</ul></div>
 <div><h2>Legal</h2><ul><li><a href="/privacy-policy/">Privacy Policy</a></li><li><a href="/terms-of-use/">Terms of Use</a></li><li><a href="/disclaimer/">Disclaimer</a></li></ul></div>
@@ -98,6 +106,7 @@ export function page({ title, description, path: urlPath, body, assets, current 
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : '<meta name="robots" content="index,follow,max-image-preview:large">'}
 <meta name="theme-color" content="${site.theme.light.primary}">
 <link rel="icon" href="${esc(site.favicon)}" type="${faviconType(site.favicon)}">
+${site.favicon === '/favicon.png' ? '<link rel="icon" href="/favicon.ico" sizes="any">' : ''}
 <link rel="apple-touch-icon" href="${esc(site.appleTouchIcon)}">
 <meta property="og:site_name" content="${esc(site.name)}"><meta property="og:type" content="${ogType}"><meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">${og.noSize ? '' : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}${(og.imageAlt || !og.image) ? `<meta property="og:image:alt" content="${esc(og.imageAlt || `${site.name}: ${site.tagline}`)}">` : ''}<meta property="og:locale" content="${site.seo.locale}">
 <meta name="twitter:card" content="${site.seo.twitterCard}"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}">${og.imageAlt ? `<meta name="twitter:image:alt" content="${esc(og.imageAlt)}">` : ''}

@@ -11,7 +11,7 @@ import { categories, categoryById } from '../src/config/categories.js';
 import { tools, publishedTools, isPublished } from '../src/config/tools.registry.js';
 import { articles as allArticles } from '../src/content/articles.js';
 import { legalPages } from '../src/content/legal.js';
-import { themeBootScript, abs, esc, setBlogLive } from '../src/templates/html.js';
+import { themeBootScript, abs, esc, setBlogLive, icon } from '../src/templates/html.js';
 import * as P from '../src/templates/pages.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -92,8 +92,8 @@ write('404.html', P.notFoundPage(ctx));
     .replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="@@ROBOTS@@">').replaceAll('ZZEXTRAZZ', '@@EXTRA@@').replaceAll('ZZBODYZZ', '@@BODY@@');
   for (const t of ['@@TITLE@@', '@@OGTITLE@@', '@@DESC@@', '@@OGDESC@@', '@@CANON@@', '@@IMAGE@@', '@@ALT@@', '@@OGTYPE@@', '@@ROBOTS@@', '@@EXTRA@@', '@@BODY@@']) if (!shell.includes(t)) throw new Error('CMS shell is missing token ' + t);
   if (/ZZ[A-Z]+ZZ|zz(canon|image)\.invalid/.test(shell)) throw new Error('CMS shell still contains a placeholder');
-  write('_cms/site.json', JSON.stringify({ name: site.name, domain: site.domain, logo: site.logo, defaultOgImage: site.defaultOgImage, settingsHash: process.env.SITE_SETTINGS_HASH || '', builtAt: new Date().toISOString(), titleTemplate, toolCount: pub.length, shell,
-    tools: pub.map((t) => ({ slug: t.slug, name: t.name, url: t.url, category: t.category, description: t.description })) }));
+  write('_cms/site.json', JSON.stringify({ name: site.name, domain: site.domain, logo: site.schemaLogo || site.logo, defaultOgImage: site.defaultOgImage, settingsHash: process.env.SITE_SETTINGS_HASH || '', builtAt: new Date().toISOString(), titleTemplate, toolCount: pub.length, shell,
+    tools: pub.map((t) => ({ slug: t.slug, name: t.name, url: t.url, category: t.category, description: t.description, iconSvg: icon(t.icon) })) }));
   write('admin/index.html', P.adminPage({ assets, adminAssets }));
   write('admin-login/index.html', P.loginPage({ assets, adminAssets }));
   write('auth-setup/index.html', P.authSetupPage({ assets, adminAssets }));

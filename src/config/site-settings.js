@@ -5,7 +5,7 @@ export const SOCIAL_KEYS = ['pinterest', 'twitter', 'facebook', 'youtube', 'inst
 export const LIMITS = { brandName: 60, tagline: 120, seoTitle: 90, metaDescription: 200, contactEmail: 120, url: 300 };
 const IMAGE_EXT = { logo: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg'], favicon: ['png', 'ico', 'svg', 'jpg', 'jpeg', 'webp', 'gif'], ogImage: ['png', 'jpg', 'jpeg', 'webp'] };
 const LABEL = { brandName: 'Brand name', tagline: 'Tagline', logo: 'Logo', favicon: 'Favicon', contactEmail: 'Contact email', seoTitle: 'Default SEO title', metaDescription: 'Default meta description', ogImage: 'Default social sharing image' };
-const TOP = ['brandName', 'tagline', 'logo', 'favicon', 'contactEmail', 'seoTitle', 'metaDescription', 'ogImage', 'social'];
+const TOP = ['brandName', 'tagline', 'logo', 'logoHasName', 'favicon', 'contactEmail', 'seoTitle', 'metaDescription', 'ogImage', 'social'];
 const BAD_TEXT = /[\u0000-\u001f\u007f<>]/;
 
 const text = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -33,6 +33,7 @@ export function validateSettings(input) {
   const str = (k, max) => { if (raw[k] == null || raw[k] === '') return null; if (typeof raw[k] !== 'string') { errors.push({ field: k, message: `${LABEL[k]} must be text` }); return null; } const v = text(raw[k]); if (!v) return null; if (v.length > max) { errors.push({ field: k, message: `${LABEL[k]} must be ${max} characters or fewer` }); return null; } if (BAD_TEXT.test(v)) { errors.push({ field: k, message: `${LABEL[k]} cannot contain < or > or control characters` }); return null; } return v; };
   for (const [k, max] of [['brandName', LIMITS.brandName], ['tagline', LIMITS.tagline], ['seoTitle', LIMITS.seoTitle], ['metaDescription', LIMITS.metaDescription]]) { const v = str(k, max); if (v) out[k] = v; }
   for (const k of ['logo', 'favicon', 'ogImage']) { if (raw[k] == null || raw[k] === '') continue; if (typeof raw[k] !== 'string') { errors.push({ field: k, message: `${LABEL[k]} must be text` }); continue; } const v = raw[k].trim(); const e = imageRef(v, k); if (e) errors.push({ field: k, message: `${LABEL[k]} ${e}` }); else out[k] = v; }
+  if (raw.logoHasName != null && raw.logoHasName !== '' && raw.logoHasName !== false) { if (raw.logoHasName === true) out.logoHasName = true; else errors.push({ field: 'logoHasName', message: 'Logo option must be true or false' }); }
   if (raw.contactEmail != null && raw.contactEmail !== '') { const v = typeof raw.contactEmail === 'string' ? raw.contactEmail.trim() : ''; if (!emailOk(v)) errors.push({ field: 'contactEmail', message: 'Contact email is not a valid email address' }); else out.contactEmail = v; }
   if (raw.social != null) {
     if (typeof raw.social !== 'object' || Array.isArray(raw.social)) errors.push({ field: 'social', message: 'Social links must be an object' });
@@ -73,11 +74,15 @@ export function dropLegacyBrand(s) {
 export function applySiteSettings(site, s) {
   if (!s) return site;
   s = dropLegacyBrand(s);
-  if (s.brandName) site.name = s.brandName;
+  if (s.brandName) {
+    site.name = s.brandName;
+    // The built-in logo contains the name "ToolHubs24"; under another brand it must not claim that name, so only its icon is used and the new name is written beside it.
+    if (s.brandName !== DEFAULT_BRAND && !s.logo && site.logoHasName && site.logoIcon) { site.logo = site.logoIcon; site.logoHasName = false; site.logoMobile = ''; site.schemaLogo = ''; }
+  }
   if (s.tagline) site.tagline = s.tagline;
   if (s.metaDescription) site.description = s.metaDescription;
   if (s.seoTitle) site.homeTitle = s.seoTitle;
-  if (s.logo) site.logo = s.logo;
+  if (s.logo) { site.logo = s.logo; site.logoHasName = s.logoHasName === true; site.logoMobile = ''; site.schemaLogo = ''; } // a custom logo is shown next to the brand name unless it already contains it
   if (s.favicon) site.favicon = s.favicon;
   if (s.contactEmail) site.contactEmail = s.contactEmail;
   if (s.ogImage) { site.defaultOgImage = s.ogImage; site.pinterestImage = s.ogImage; site.ogOverride = true; }

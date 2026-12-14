@@ -57,9 +57,9 @@ const server = http.createServer(async (nreq, nres) => {
 await new Promise((r) => server.listen(PORT, r));
 const base = `http://localhost:${PORT}`;
 const browser = await pw.chromium.launch({ args: ['--no-sandbox'] });
-async function test(name, fn, { viewport = { width: 1280, height: 900 } } = {}) {
+async function test(name, fn, { viewport = { width: 1280, height: 900 }, ignoreConsole = null } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true }); const page = await context.newPage(); const errors = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/status of (415|401|422)/.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/status of (415|401|422)/.test(m.text()) && !(ignoreConsole && ignoreConsole.test(m.text()))) errors.push('console: ' + m.text()); });
   page.on('dialog', (d) => d.accept()); // confirm() prompts
   try { await fn(page, context).catch(async (e) => { if (process.env.CMS_DEBUG) console.log('DEBUG PAGE TEXT:', (await page.locator('body').innerText()).slice(0, 2500)); throw e; }); if (errors.length) throw new Error('runtime errors: ' + errors.join(' | ').slice(0, 300)); record('cms: ' + name, true); } catch (e) { record('cms: ' + name, false, String(e.message).split('\n')[0].slice(0, 300)); }
   await context.close();
@@ -189,6 +189,75 @@ await test('admin: website settings are not available to anonymous visitors', as
   const H = { 'X-Requested-With': 'toolhub-admin' };
   for (const [m, u] of [['get', '/api/admin/settings'], ['put', '/api/admin/settings'], ['post', '/api/admin/settings/publish']]) { const r = await p.request[m](base + u + '?anon=1', { headers: H, data: m === 'get' ? undefined : { settings: { brandName: 'Evil' } } }); eq(r.status(), 401, `${m} ${u}`); }
   eq((await (await p.request.get(base + '/api/admin/settings', { headers: H })).json()).settings.brandName, undefined, 'unchanged');
+});
+
+// ---------------------------------------------------------------- logo, image uploads in Website settings, error messages, image fitting
+const wideImage = async (p, w = 1600, h = 400) => Buffer.from(await p.evaluate(([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#2563eb'); g.addColorStop(1, '#7c3aed'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = 'bold 120px sans-serif'; x.fillText('WIDE BANNER', 40, 240); x.fillRect(0, 0, 20, h); x.fillRect(w - 20, 0, 20, h); return c.toDataURL('image/png').split(',')[1]; }, [w, h]), 'base64');
+for (const [label, vp] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 360, height: 740 }]]) {
+  await test(`public pages (${label}): the ToolHubs24 logo is shown once, readable, correctly sized and without overflow`, async (p) => {
+    await p.goto(base + '/'); await p.waitForLoadState('load');
+    const info = await p.evaluate(() => { const h = document.querySelector('header .brand'); const i = h.querySelector('img'); const r = i.getBoundingClientRect(); const f = document.querySelector('footer .brand'); const fi = f.querySelector('img'); return { alt: i.alt, loaded: i.complete && i.naturalWidth > 0, w: r.width, h: r.height, text: h.textContent.trim(), fText: f.textContent.trim(), fLoaded: fi.complete && fi.naturalWidth > 0, fh: fi.getBoundingClientRect().height, src: i.currentSrc, overflow: document.documentElement.scrollWidth > innerWidth, label: h.getAttribute('aria-label') }; });
+    eq(info.alt, 'ToolHubs24'); ok(info.loaded && info.fLoaded, 'logo files load'); eq(info.text, '', 'brand name is not repeated as text beside the logo'); eq(info.fText, '', 'same in the footer'); ok(!info.overflow, 'no horizontal overflow'); eq(info.label, 'ToolHubs24 home');
+    if (vp.width > 380) { ok(info.h >= 40 && info.h <= 56, 'logo height ' + info.h); ok(info.w >= 130 && info.w < vp.width / 2, 'logo width ' + info.w); ok(/toolhubs24-logo-600\.png$/.test(info.src), 'full logo ' + info.src); }
+    else { ok(/toolhubs24-icon-64\.png$/.test(info.src), 'icon-only logo on very small screens ' + info.src); }
+    ok(await p.locator('link[rel=icon][href="/favicon.png"]').count() === 1 && await p.locator('link[rel=icon][href="/favicon.ico"]').count() === 1, 'favicon links');
+    for (const f of ['/favicon.png', '/favicon.ico', '/images/brand/toolhubs24-logo.png', '/images/brand/toolhubs24-icon-512.png', '/images/apple-touch-icon.png']) eq((await p.request.get(base + f)).status(), 200, f);
+    await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); eq(await p.evaluate(() => getComputedStyle(document.querySelector('header .brand')).backgroundColor), 'rgb(255, 255, 255)', 'logo sits on a light chip in dark mode');
+  }, { viewport: vp });
+}
+await test('admin: Website settings image uploads — type and size checks, preview, auto-filled address for logo, favicon and sharing image', async (p) => {
+  await p.goto(base + '/admin/#/website'); await p.getByRole('heading', { name: 'Website settings' }).waitFor();
+  const png = Buffer.from(PNG);
+  await p.getByLabel('Upload logo').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await p.locator('.status.err', { hasText: 'Unsupported image type' }).first().waitFor();
+  await p.getByLabel('Upload favicon').setInputFiles({ name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(6 * 1024 * 1024, 1) }); await p.locator('.status.err', { hasText: 'maximum is 5.0 MB' }).first().waitFor();
+  await p.getByLabel('Upload default social sharing image').setInputFiles({ name: 'anim.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') }); await p.locator('.status.err', { hasText: 'Unsupported image type' }).nth(1).waitFor();
+  await p.getByRole('button', { name: 'Upload image' }).first().click(); await p.locator('.status.err', { hasText: 'Choose an image file first' }).first().waitFor();
+  for (const [lab, field, name] of [['Upload logo', 'Logo (path or https address)', 'logo-new.png'], ['Upload favicon', 'Favicon (path or https address)', 'fav.png'], ['Upload default social sharing image', 'Default social sharing image (path or https address)', 'share.png']]) {
+    await p.getByLabel(lab).setInputFiles({ name, mimeType: 'image/png', buffer: png }); const box = p.getByLabel(field).locator('xpath=ancestor::div[contains(@class,"field")]');
+    await box.getByRole('button', { name: 'Upload image' }).click(); await box.locator('.status.ok', { hasText: 'was filled in above' }).waitFor();
+    const v = await p.getByLabel(field).inputValue(); ok(/^\/media\/\d{4}\/[a-f0-9]{24}-.*\.png$/.test(v), `${field}: ${v}`);
+    await box.locator('img.adm-preview').waitFor({ state: 'visible' }); ok(await box.locator('img.adm-preview').evaluate((i) => i.complete && i.naturalWidth > 0), 'preview loads for ' + field);
+  }
+  await p.getByRole('button', { name: 'Save settings' }).click(); await p.locator('.status.ok', { hasText: 'Settings saved' }).waitFor();
+  const saved = (await (await p.request.get(base + '/api/admin/settings', { headers: { 'X-Requested-With': 'toolhub-admin' } })).json()).settings; ok(saved.logo && saved.favicon && saved.ogImage, 'all three images saved'); ok(!saved.logoHasName, 'logo option off by default');
+  await p.getByLabel('My logo already includes the name').check(); await p.getByRole('button', { name: 'Save settings' }).click(); await p.locator('.status.ok', { hasText: 'Settings saved' }).waitFor();
+  eq((await (await p.request.get(base + '/api/site-settings')).json()).settings.logoHasName, true);
+  await p.getByRole('button', { name: 'Reset to built-in defaults' }).click(); await p.locator('.status.ok', { hasText: 'Settings reset' }).waitFor();
+});
+await test('admin: network and redirect problems give a clear, safe message instead of "Failed to fetch"', async (p) => {
+  await p.goto(base + '/admin/#/website'); await p.getByRole('heading', { name: 'Website settings' }).waitFor();
+  let puts = 0; await p.route('**/api/admin/settings', (r) => { if (r.request().method() === 'PUT') { puts++; return r.abort('failed'); } return r.continue(); });
+  await p.getByLabel('Brand name').fill('Net Test'); await p.getByRole('button', { name: 'Save settings' }).click();
+  const e1 = p.locator('.status.err'); await e1.first().waitFor(); const t1 = await e1.first().innerText(); ok(/could not be completed/.test(t1) && /Nothing was changed/.test(t1), 'network message: ' + t1); ok(!/Failed to fetch/i.test(t1), 'no raw browser message'); ok(!/secret|token|password|credential/i.test(t1.replace(/Cloudflare rule/, '')), 'no sensitive wording'); eq(puts, 2, 'saving is retried once');
+  await p.unroute('**/api/admin/settings');
+  await p.route('**/api/admin/settings', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 302, headers: { Location: 'https://example.org/api/admin/settings' }, body: '' }) : r.continue()));
+  await p.getByRole('button', { name: 'Save settings' }).click(); await p.locator('.status.err', { hasText: 'redirected this request' }).waitFor();
+  await p.unroute('**/api/admin/settings');
+  await p.route('**/api/admin/settings', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 500, contentType: 'text/html', body: '<h1>Internal</h1><pre>stack trace /srv/secret.js</pre>' }) : r.continue()));
+  await p.getByRole('button', { name: 'Save settings' }).click(); const e3 = p.locator('.status.err', { hasText: 'server had a problem' }); await e3.waitFor(); ok(!/stack trace|secret\.js/.test(await e3.innerText()), 'server details are not shown');
+  await p.unroute('**/api/admin/settings');
+  await p.getByRole('button', { name: 'Save settings' }).click(); await p.locator('.status.ok', { hasText: 'Settings saved' }).waitFor(); ok(await p.locator('.status.warn', { hasText: 'Saving…' }).count() === 0, 'loading note is replaced');
+  await p.getByRole('button', { name: 'Reset to built-in defaults' }).click(); await p.locator('.status.ok', { hasText: 'Settings reset' }).waitFor();
+}, { ignoreConsole: /ERR_FAILED|status of 500/ });
+await test('blog and media library: wide images are fully visible (no cropping), keep their proportions and never overflow', async (p) => {
+  const H = { 'X-Requested-With': 'toolhub-admin' }; await p.goto(base + '/'); const buf = await wideImage(p);
+  const up = await p.request.post(base + '/api/admin/media', { headers: H, multipart: { file: { name: 'wide-banner.png', mimeType: 'image/png', buffer: buf }, alt: 'A wide banner' } }); eq(up.status(), 201); const media = await up.json();
+  const mk = async (title) => { const r = await p.request.post(base + '/api/admin/articles', { headers: H, data: { title, content_html: '<p>' + 'Wide image article body text. '.repeat(30) + '</p>', featured_media_id: media.id, image_alt: 'A wide banner', related_tools: ['image-compressor'] } }); eq(r.status(), 201, 'create ' + (await r.text()).slice(0, 200)); const a = await r.json(); eq((await p.request.post(`${base}/api/admin/articles/${a.id}/publish`, { headers: H, data: {} })).status(), 200); return a; };
+  const a1 = await mk('Wide image article one'); await mk('Wide image article two'); await mk('Wide image article three');
+  for (const vp of [{ width: 1280, height: 900 }, { width: 820, height: 900 }, { width: 360, height: 800 }]) {
+    await p.setViewportSize(vp); await p.goto(base + '/blog/'); await p.locator('.article-card .thumb img').first().waitFor();
+    const m = await p.evaluate(() => [...document.querySelectorAll('.article-card .thumb img')].map((i) => { const c = getComputedStyle(i); const t = i.parentElement.getBoundingClientRect(); const r = i.getBoundingClientRect(); return { fit: c.objectFit, loaded: i.complete && i.naturalWidth > 0, tw: t.width, th: t.height, w: r.width, h: r.height, nat: i.naturalWidth / i.naturalHeight }; }));
+    ok(m.length >= 3, 'cards rendered'); for (const x of m) { eq(x.fit, 'contain', 'object-fit at ' + vp.width); ok(x.loaded, 'image loads'); ok(x.w <= x.tw + 1 && x.h <= x.th + 1, `image stays inside its box at ${vp.width}`); }
+    ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no horizontal overflow on the blog list at ' + vp.width);
+    await p.goto(`${base}/blog/${a1.slug}/`); const hero = await p.locator('.article-hero img').evaluate((i) => { const r = i.getBoundingClientRect(); return { ratio: r.width / r.height, nat: i.naturalWidth / i.naturalHeight, over: document.documentElement.scrollWidth > innerWidth }; });
+    ok(Math.abs(hero.ratio - hero.nat) < 0.1, `hero keeps its proportions ${hero.ratio} vs ${hero.nat}`); ok(!hero.over, 'no overflow on the article at ' + vp.width);
+    // related tool cards: icon, name, description, Use Tool button and the right link
+    const card = p.locator('.related-tools a.tool-card').first(); await card.waitFor(); ok(await card.locator('.ico-badge svg').count() === 1, 'tool icon'); eq(await card.locator('h3').innerText(), 'Image Compressor'); ok((await card.locator('p').innerText()).length > 10, 'description'); ok((await card.innerText()).includes('Use Tool'), 'button text');
+    ok(/image-compressor/.test(await card.getAttribute('href')), 'tool link'); eq((await p.request.get(base + (await card.getAttribute('href')))).status(), 200, 'tool link resolves');
+  }
+  await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(base + '/admin/#/media'); await p.locator('.adm-media img').first().waitFor();
+  const fit = await p.locator('.adm-media img').first().evaluate((i) => getComputedStyle(i).objectFit); eq(fit, 'contain', 'media library thumbnails');
+  const pv = await p.request.get(`${base}/api/admin/articles/${a1.id}/preview`, { headers: H }); const html = await pv.text(); ok(html.includes('Related tools') && html.includes('Use Tool') && html.includes('tool-card'), 'draft preview shows the related tool cards');
 });
 await browser.close(); server.close(); staticServer.close();
 const failed = results.filter((r) => r.name.startsWith('cms:') && !r.ok); console.log(`\n${results.length - failed.length}/${results.length} passed`);

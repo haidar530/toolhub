@@ -1,5 +1,7 @@
 # Domain migration: from `toolhub-5a1.pages.dev` to a permanent domain
 
+> **Status:** the permanent domain is now `https://toolhubs24.com` and it is the built-in default (`src/config/site.config.js`). In Cloudflare Pages set `SITE_DOMAIN` and `SITE_URL` to `https://toolhubs24.com` (Production), keep `SETTINGS_URL` on either address that serves `/api/site-settings`, redeploy, and make sure no Cloudflare redirect rule sends `/api/*` or the admin pages to a different host. Preview deployments keep working on their own `*.pages.dev` addresses (canonical links point to the primary domain).
+
 The site moves without losing any work: the **D1 database, the R2 bucket (or D1 image storage), blog articles, API keys and settings stay exactly as they are**. Only variables, Cloudflare Access, DNS/custom-domain settings, redirects and Search Console change. **Buying a domain is a paid action that needs your approval.** Rebranding (name, logo, SEO defaults) is separate and needs no domain change: see `WEBSITE-SETTINGS.md`.
 
 ## What reads the domain

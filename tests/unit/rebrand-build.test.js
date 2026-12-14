@@ -11,7 +11,7 @@ import { site as defaultSite } from '../../src/config/site.config.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rebrand-'));
-const NEW = 'https://new-brand.example', OLD_HOST = 'toolhub-5a1.pages.dev';
+const NEW = 'https://new-brand.example', OLD_HOST = new URL(defaultSite.domain).hostname; // the built-in domain must not survive a rebuild for another domain
 const SETTINGS = { brandName: 'Acme Utilities', tagline: 'Handy tools for everyone', contactEmail: 'hello@acme.example', seoTitle: 'Acme Utilities – Free Online Tools', metaDescription: 'Acme Utilities offers free online tools for images, PDFs and text.', logo: '/media/2026/aaaaaaaaaaaaaaaaaaaaaaaa-logo.png', favicon: '/media/2026/bbbbbbbbbbbbbbbbbbbbbbbb-fav.png', ogImage: '/media/2026/cccccccccccccccccccccccc-og.png', social: { twitter: 'https://x.com/acme', facebook: 'https://facebook.com/acme' } };
 const run = (env, dist) => new Promise((resolve) => {
   const p = spawn(process.execPath, ['scripts/build.js'], { cwd: root, env: { ...process.env, SITE_DOMAIN: '', SETTINGS_URL: '', SETTINGS_FILE: '', DIST_DIR: dist, ...env } }); let out = '';
@@ -73,7 +73,17 @@ describe('rebrand and domain change across the whole website', () => {
 describe('build safety', () => {
   it('without any settings the defaults are unchanged (default domain and brand)', async () => {
     const d = path.join(tmp, 'dist-default'); const r = await run({}, d); expect(r.code, r.out).toBe(0);
-    expect(read(d, 'sitemap.xml')).toContain(`https://${OLD_HOST}/`); expect(read(d, 'index.html')).toContain(`<span>${defaultSite.name}</span>`); expect(read(d, 'index.html')).toContain('type="image/svg+xml"');
+    expect(read(d, 'sitemap.xml')).toContain(`https://${OLD_HOST}/`); expect(read(d, 'index.html')).toContain(`alt="${defaultSite.name}"`); expect(read(d, 'index.html')).toContain('type="image/png"');
+    // domain and brand consistency of the default build
+    expect(defaultSite.domain).toBe('https://toolhubs24.com'); expect(defaultSite.name).toBe('ToolHubs24');
+    const home = read(d, 'index.html'), tool = read(d, 'compress-image-to-100kb/index.html');
+    expect(home).toContain('<link rel="canonical" href="https://toolhubs24.com/">'); expect(home).toContain('<meta property="og:url" content="https://toolhubs24.com/">'); expect(home).toContain('<meta property="og:site_name" content="ToolHubs24">');
+    expect(tool).toContain('<link rel="canonical" href="https://toolhubs24.com/compress-image-to-100kb/">'); expect(tool).toMatch(/<title>[^<]*ToolHubs24[^<]*<\/title>/);
+    expect(read(d, 'robots.txt')).toContain('Sitemap: https://toolhubs24.com/sitemap.xml'); expect(read(d, 'sitemap.xml')).not.toContain('pages.dev');
+    const ld = [...home.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1])); const org = ld.find((o) => o['@type'] === 'Organization');
+    expect(org.name).toBe('ToolHubs24'); expect(org.url).toBe('https://toolhubs24.com/'); expect(org.logo).toBe('https://toolhubs24.com/images/brand/toolhubs24-icon-512.png');
+    expect(home).toContain('<link rel="icon" href="/favicon.png" type="image/png">'); expect(home).toContain('<link rel="icon" href="/favicon.ico" sizes="any">'); expect(home).toContain('class="brand-logo"'); expect(home).not.toContain('<span>ToolHubs24</span>');
+    for (const f of ['public/favicon.png', 'public/favicon.ico', 'public/images/brand/toolhubs24-logo.png', 'public/images/brand/toolhubs24-logo-600.png', 'public/images/brand/toolhubs24-icon-64.png', 'public/images/brand/toolhubs24-icon-192.png', 'public/images/brand/toolhubs24-icon-512.png', 'public/images/apple-touch-icon.png']) expect(fs.existsSync(path.join(root, f)), f).toBe(true);
   }, 120000);
   it('loads the settings from SETTINGS_URL (the public /api/site-settings endpoint)', async () => {
     const srv = http.createServer((q, s) => { s.setHeader('Content-Type', 'application/json'); s.end(JSON.stringify({ settings: { brandName: 'Remote Brand' }, hash: 'x' })); }); await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
