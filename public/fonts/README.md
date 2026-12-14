@@ -1,6 +1,6 @@
-# Bundled fonts (Word → PDF)
+# Bundled fonts (Word → PDF, Text to PDF, Invoice and Receipt generators)
 
-Fetched by the browser from `/fonts/…` on demand when a document needs them; embedded into the generated PDF as subsets. Nothing is sent anywhere.
+Fetched by the browser from `/fonts/…` on demand when a document needs them (Word to PDF always for its fonts; Text to PDF, Invoice and Receipt only when the text contains characters outside the standard Western set); embedded into the generated PDF as subsets. Nothing is sent anywhere.
 
 | Files | Family | Source | Licence | Used for |
 |---|---|---|---|---|

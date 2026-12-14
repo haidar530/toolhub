@@ -6,27 +6,28 @@ Only results actually observed are listed. Last full run (bug-fix / UX / QA pass
 | Suite | Command | Result |
 |---|---|---|
 | Registry validation | `npm run validate` | pass: 110 registered, 108 published, 9 categories (2 HEIC tools Blocked) |
-| Unit (Vitest) | `npm test` | 238 / 238 passed (14 files, incl. 12 output-file-name tests: extension handling, sanitising, Urdu/Arabic, numbering, tool coverage, incl. page-number ranges, incl. DOCX renderer and PDF→Word style extraction, incl. scientific calculator, JSON counts, calculator known answers, barcode validation, typing score, PDF columns) |
+| Unit (Vitest) | `npm test` | 252 / 252 passed (15 files, incl. Unicode PDF tests with real generated PDFs, incl. 12 output-file-name tests: extension handling, sanitising, Urdu/Arabic, numbering, tool coverage, incl. page-number ranges, incl. DOCX renderer and PDF→Word style extraction, incl. scientific calculator, JSON counts, calculator known answers, barcode validation, typing score, PDF columns) |
 | E2E smoke (every tool page loads, no console/CSP errors, content present) | `tests/e2e/smoke.js` | 252 / 252 |
 | E2E functional (calculators, text, SEO, business, utility, developer) | `tests/e2e/functional.js` | 64 / 64 |
-| E2E QA regression (crop preview, blur region picker, invoice, ad revenue, EAN/UPC decode, typing custom text) | `tests/e2e/qa.js` | 6 / 6 |
+| E2E QA regression (crop preview, blur region picker, invoice, ad revenue, EAN/UPC decode, typing custom text, multilingual invoice) | `tests/e2e/qa.js` | 7 / 7 |
 | E2E cross-tool controls audit (labels, sliders, previews, download == preview, cropper output) | `tests/e2e/controls.js` | 108 / 108 |
 | E2E images | `tests/e2e/images.js` | 38 / 38 |
-| E2E PDFs (incl. Word→PDF engine: fonts embedded, header/footer page numbers, Cyrillic/CJK; PDF→Word styles, header/footer) | `tests/e2e/pdfs.js` | 28 / 28 |
+| E2E PDFs (incl. Text to PDF with Urdu/Arabic/Chinese and Korean warning; Word→PDF engine: fonts embedded, header/footer page numbers, Cyrillic/CJK; PDF→Word styles, header/footer) | `tests/e2e/pdfs.js` | 28 / 28 |
 | E2E design | `tests/e2e/design.js` | 7 / 7 |
 | E2E ML tools (OCR, background remover) | `tests/e2e/ml.js` | 3 / 3 |
 | E2E layout: mobile menu at 320/375/390/414/768 px in light and dark, desktop nav, contact email links | `tests/e2e/layout.js` | 15 / 15 |
 | E2E search combobox (aria-expanded, keyboard, static markup guard on all pages, phone width) | `tests/e2e/search.js` | 4 / 4 |
 | E2E accessibility (axe-core, WCAG A/AA + best-practice; 27 pages x light/dark x 1280/390 px) | `tests/e2e/a11y.js` | 108 / 108 |
-| E2E essential pages (metadata, canonical, indexable, links, contact copy button and mailto templates, privacy/disclaimer wording, owner identity) | `tests/e2e/essential.js` | 9 / 9 |
+| E2E essential pages (metadata, canonical, indexable, links, contact copy button and mailto templates, privacy/disclaimer wording, owner identity) | `tests/e2e/essential.js` | 10 / 10 |
 | SEO audit | `npm run seo-audit` | 0 errors, 0 warnings (no thin pages, no near-duplicates above 50%, og:image files exist); see SEO-AUDIT.md |
 | Performance (local Chromium) | `npm run perf-check` | CLS 0-0.003; no heavy libraries loaded on page load; see SEO-AUDIT.md |
+| Unicode PDFs (manual) | generated PDFs for Text to PDF and the invoice generator rendered with `pdftoppm` and inspected | accented Latin, Greek, Cyrillic, Hebrew, Thai, Chinese, kana, Hindi conjuncts, Arabic/Urdu/Persian shaping, RTL right alignment and number ordering look correct; Korean and Bengali show "?" with a warning; Arabic vowel marks can sit slightly off (documented in KNOWN-LIMITATIONS.md) |
 | Blog featured WebP (manual, temporary published article, since removed) | build + inspect HTML and overflow at 320/390/768/1280 px | 1200 x 630 and 900 x 500 WebP: correct width/height, `og:image`, sitemap entry, no overflow; unit tests cover invalid WebP rejection |
 | HEIC tools (disabled) | `HEIC=1 node tests/e2e/ml.js` | 4 / 4 passed before the tools were disabled; not part of the current run |
 | Static lint of built HTML | `npm run lint` | 126 pages, 0 errors, 0 warnings |
 | Internal link check | `npm run check-links` | 6,203 references, 0 broken |
 
-Total E2E in the current configuration: 719 / 719 (252 + 64 + 38 + 28 + 7 + 3 + 6 + 108 + 15 + 4 + 10 + 108 + 76; the new `filenames.js` suite has 76: real downloads with typed, empty, duplicate-extension, invalid-character, Urdu and Arabic names, numbered multi-file and ZIP downloads, plus the field on every published downloading tool). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
+Total E2E in the current configuration: 720 / 720 (252 + 64 + 38 + 28 + 7 + 3 + 7 + 108 + 15 + 4 + 10 + 108 + 76; includes the Unicode PDF checks and the 76 output-file-name checks). `npm audit`: 0 vulnerabilities. Per-tool results: see QA-REPORT.md. The smoke total counts several checks per page.
 
 ## What "real output" means here
 Tool tests do not just check that a page renders. They feed real files and verify the downloaded bytes: images are decoded again and pixels sampled; compressed files are checked against byte targets; PDFs are re-opened with pdf.js and page counts, text and drawing operators checked; ZIPs are unzipped; a real HEIC file (created with pillow-heif) is decoded and its two colours checked; OCR is checked against text drawn into an image; the background remover is checked for an opaque subject and transparent corners. Bugs found by these tests during development were fixed (see git history).
