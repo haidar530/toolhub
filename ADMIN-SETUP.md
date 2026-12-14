@@ -110,7 +110,7 @@ Everything below is restricted to signed-in administrators (the same sign-in as 
 
 **Restore, step by step**
 1. Settings & backup → *Restore from a backup* → choose the `.json` file (max 10 MB, max 200 articles per restore).
-2. The file is checked first. If it is not a ToolHub backup, is damaged, has duplicate addresses, bad slugs, invalid dates or unsupported image types, you get a clear error and **nothing is changed**.
+2. The file is checked first. If it is not a ToolHubs24 backup, is damaged, has duplicate addresses, bad slugs, invalid dates or unsupported image types, you get a clear error and **nothing is changed**.
 3. A **preview** shows how many articles, authors and categories are new, identical, different from what is on the site, or blocked, which fields differ, and how many image files are available. Nothing is written yet.
 4. Choose how to treat items that already exist:
    * *Keep what is on the site and only add what is missing* (default, safe), or

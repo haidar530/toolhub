@@ -86,7 +86,7 @@ describe('restore: validation of invalid files', () => {
   };
   const good = async () => { await seed(adminA); return exportOf(); };
   it('rejects non-backups, other formats and unknown versions', async () => {
-    await bad(null, /not a ToolHub backup/); await bad([], /not a ToolHub backup/); await bad({ format: 'something-else', version: 1 }, /not a ToolHub backup/);
+    await bad(null, /not a ToolHubs24 backup/); await bad([], /not a ToolHubs24 backup/); await bad({ format: 'something-else', version: 1 }, /not a ToolHubs24 backup/);
     await bad({ format: 'toolhub-cms-backup', version: 99 }, /not supported/);
   });
   it('rejects malformed content with clear messages', async () => {

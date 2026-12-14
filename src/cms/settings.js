@@ -1,7 +1,7 @@
 // Website Settings: brand, logo, favicon, contact email, social links and default SEO values, stored in D1 (table `settings`).
 // - GET /api/site-settings is public (the same values appear on every public page) and is read by the build (scripts/build.js) to rebuild all pages with the new brand.
 // - /api/admin/settings* is admin-only (Cloudflare Access + ADMIN_EMAILS + CSRF): read, save, and “Publish to all pages” (Cloudflare Pages deploy hook).
-import { validateSettings, settingsHash, SETTING_LABELS } from '../config/site-settings.js';
+import { validateSettings, settingsHash, SETTING_LABELS, DEFAULT_BRAND, dropLegacyBrand } from '../config/site-settings.js';
 import { json, errorJson } from './http.js';
 import { getSiteData, originOf } from './site-data.js';
 
@@ -12,7 +12,7 @@ export const DEPLOY_HOOK = /^https:\/\/api\.cloudflare\.com\/client\/v4\/pages\/
 export async function readSettings(db) {
   const row = await db.prepare('SELECT value, updated_at, updated_by FROM settings WHERE key = ?').bind(KEY).first();
   if (!row) return { settings: {}, updated_at: null, updated_by: null };
-  let settings = {}; try { settings = validateSettings(JSON.parse(row.value)).value; } catch { settings = {}; }
+  let settings = {}; try { settings = dropLegacyBrand(validateSettings(JSON.parse(row.value)).value); } catch { settings = {}; }
   return { settings, updated_at: row.updated_at, updated_by: row.updated_by };
 }
 export async function writeSettings(db, settings, actor) {
@@ -37,7 +37,7 @@ export async function settingsState(env, request) {
   const warnings = [];
   if (built && runtime !== built) warnings.push(`The website was built for ${built} but the runtime domain variable is ${runtime}. Rebuild after changing SITE_DOMAIN so static pages, canonical URLs and the sitemap use the same domain.`);
   const here = new URL(request.url).origin; if (here !== runtime && !/\.pages\.dev$/.test(new URL(here).hostname)) warnings.push(`You are using ${here}, but the primary domain is ${runtime}. Visitors should be redirected to the primary domain (see DOMAIN-MIGRATION.md).`);
-  const needsOg = r.settings.brandName && !r.settings.ogImage && r.settings.brandName !== 'ToolHub';
+  const needsOg = r.settings.brandName && !r.settings.ogImage && r.settings.brandName !== DEFAULT_BRAND;
   if (needsOg) warnings.push('You changed the brand name but have not set a default social sharing image. The built-in sharing images show the old name.');
   return { settings: r.settings, hash, updated_at: r.updated_at, updated_by: r.updated_by,
     published: { hash: site.settingsHash || '', builtAt: site.builtAt || null, upToDate: (site.settingsHash || settingsHash({})) === hash }, 

@@ -26,8 +26,8 @@ export async function buildBackup(db) {
 /** Validate an uploaded backup and convert it to a normalised, sanitised structure. Never touches the database. */
 export function parseBackup(raw, { origins = [], toolSlugs } = {}) {
   const errors = []; const warnings = []; const err = (m) => errors.push(m); const warn = (m) => warnings.push(m);
-  if (!isObj(raw)) return { errors: ['The file is not a ToolHub backup (it must be a JSON object).'], warnings, data: null };
-  if (raw.format !== BACKUP_FORMAT) return { errors: [`This is not a ToolHub backup file (format must be "${BACKUP_FORMAT}").`], warnings, data: null };
+  if (!isObj(raw)) return { errors: ['The file is not a ToolHubs24 backup (it must be a JSON object).'], warnings, data: null };
+  if (raw.format !== BACKUP_FORMAT) return { errors: [`This is not a ToolHubs24 backup file (format must be "${BACKUP_FORMAT}").`], warnings, data: null };
   if (!SUPPORTED_VERSIONS.includes(raw.version)) return { errors: [`Backup version ${JSON.stringify(raw.version)} is not supported (supported: ${SUPPORTED_VERSIONS.join(', ')}).`], warnings, data: null };
   const arr = (k) => (raw[k] === undefined ? [] : Array.isArray(raw[k]) ? raw[k] : (err(`"${k}" must be a list`), []));
   const lists = { authors: arr('authors'), categories: arr('categories'), tags: arr('tags'), media: arr('media'), articles: arr('articles'), article_tags: arr('article_tags'), slug_history: arr('slug_history') };

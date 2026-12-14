@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as esbuild from 'esbuild';
 import { site } from '../src/config/site.config.js';
+import { DEFAULT_BRAND } from '../src/config/site-settings.js';
 import { ads, adsActive } from '../src/config/ads.config.js';
 import { categories, categoryById } from '../src/config/categories.js';
 import { tools, publishedTools, isPublished } from '../src/config/tools.registry.js';
@@ -110,5 +111,5 @@ const headers = fs.readFileSync(path.join(root, 'public/_headers'), 'utf8').repl
 write('_headers', headers);
 // Pages Functions responses do not get _headers, so the CMS adds the same security headers itself (read from _cms/site.json).
 { const f = path.join(dist, '_cms/site.json'); const j = JSON.parse(fs.readFileSync(f, 'utf8')); j.responseHeaders = { 'Content-Security-Policy': csp, 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()', 'Cross-Origin-Opener-Policy': 'same-origin' }; fs.writeFileSync(f, JSON.stringify(j)); }
-if (site.name !== 'ToolHub' && !site.ogOverride) console.warn(`WARNING: the brand name is "${site.name}" but no default social sharing image is set, so the built-in images (which show the old name) are still used for social previews. Upload one under Website Settings.`);
+if (site.name !== DEFAULT_BRAND && !site.ogOverride) console.warn(`WARNING: the brand name is "${site.name}" but no default social sharing image is set, so the built-in images (which show the old name) are still used for social previews. Upload one under Website Settings.`);
 console.log(`Built ${pages.length} indexable pages (${pub.length}/110 tools published) in ${Date.now() - t0} ms -> dist/`);

@@ -29,7 +29,7 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - Large files (above roughly 100 megapixels, or very large PDFs) can exhaust browser memory; limits and error messages exist but low-memory devices may still struggle.
 
 ## Site / content
-- The brand "AllToolsHub" (previously "ToolHub") is used on the current `pages.dev` address; trademark and `alltoolshub.net` domain availability have not been checked or connected.
+- The brand "ToolHubs24" (previously "ToolHub", then "AllToolsHub") is used on the current `pages.dev` address; trademark and custom-domain availability have not been checked or connected.
 - Legal pages (Privacy, Terms, Disclaimer) are **drafts for owner/legal review**.
 - Blog: 15 articles in `content/blog/` are **drafts** (`draft:true`), noindexed and excluded from the sitemap; they have no invented author or date. Review for accuracy before publishing.
 - Contact page has no form (no backend); it shows the owner's email address as a mailto link (`contactEmail` in `site.config.js`).
@@ -63,7 +63,7 @@ Latin text still uses the standard PDF fonts (smallest files, no font download).
 
 ## Website settings, rebranding and domain
 - Brand, logo, SEO defaults and social links are saved in the dashboard immediately but reach the static pages, tools and header/footer only after a rebuild (“Publish to all pages” or Retry deployment). Verified locally by building all pages with test settings (tests/unit/rebrand-build.test.js); **not yet verified on Cloudflare's real build servers or with a real deploy hook** (done during the preview setup).
-- The built-in sharing images (`public/images/og/*`, `pin-default.png`), apple-touch icon and PWA icons were regenerated for AllToolsHub and keep that brand until replaced in the repository. A dashboard “default social sharing image” overrides the sharing images for social previews.
+- The built-in sharing images (`public/images/og/*`, `pin-default.png`), apple-touch icon and PWA icons were regenerated for ToolHubs24 and keep that brand until replaced in the repository. A dashboard “default social sharing image” overrides the sharing images for social previews.
 - The owner/operator wording in the legal pages is text in `src/content/legal.js` (a draft for owner review), not a dashboard setting.
 - The domain is an environment variable (`SITE_DOMAIN` build, `SITE_URL` runtime), not a dashboard field, on purpose. Absolute links typed inside blog articles are not rewritten when the domain changes.
 - Redirecting the old `*.pages.dev` address needs a code change (Pages Function by host); canonical tags and sitemaps already consolidate search ranking on the new domain.

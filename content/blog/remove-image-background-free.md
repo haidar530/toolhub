@@ -10,7 +10,7 @@ draft: true
 
 ## How it works
 
-Background removal tools use a neural network to estimate which pixels belong to the main subject. The result is a mask: opaque where the subject is, transparent elsewhere. The AllToolsHub tool runs a compact model in your browser, so your photo stays on your device.
+Background removal tools use a neural network to estimate which pixels belong to the main subject. The result is a mask: opaque where the subject is, transparent elsewhere. The ToolHubs24 tool runs a compact model in your browser, so your photo stays on your device.
 
 ## Photos that work best
 

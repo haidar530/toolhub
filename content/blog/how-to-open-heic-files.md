@@ -18,7 +18,7 @@ On an iPhone you can choose Settings, then Camera, then Formats, and select Most
 
 ## Option 2: convert existing photos
 
-Use a converter to turn the HEIC files into JPG or PNG. In the AllToolsHub converter the work happens in your browser, so photos are not uploaded.
+Use a converter to turn the HEIC files into JPG or PNG. In the ToolHubs24 converter the work happens in your browser, so photos are not uploaded.
 
 1. Open the HEIC to JPG tool.
 2. Drop one or more photos onto it.

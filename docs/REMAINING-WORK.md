@@ -41,7 +41,7 @@ State: PR #10 (`claude/blog-cms`) is open, **not merged**, production unchanged.
 - **HEIC tools** (2) are Blocked: the in-browser decoder could not be used (no approved dependency/test). Not published.
 - **Text to PDF** and **invoice generator** still use Western-only built-in PDF fonts (non-Latin text shows `?`); Word to PDF embeds fonts. See KNOWN-LIMITATIONS.
 - **Consent management** is not implemented (ads and analytics are disabled, so none is needed now).
-- **Brand name** is temporary ("ToolHub"); trademark/domain check pending.
+- **Brand name** is temporary ("ToolHubs24"); trademark/domain check pending.
 - Legal pages say "not legal advice"; contact email is in place; Pakistan governing-law clause was kept at your request.
 - The 15 blog drafts need human review before any publishing.
 

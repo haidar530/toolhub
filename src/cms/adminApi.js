@@ -28,7 +28,7 @@ export async function handleAdminApi(request, env, deps = {}) {
 }
 
 async function route({ request, env, url, path, method, actor, deps }) {
-  const site = await getSiteData(env, request).catch(() => ({ tools: [], name: 'ToolHub', domain: '' }));
+  const site = await getSiteData(env, request).catch(() => ({ tools: [], name: 'ToolHubs24', domain: '' }));
   const origins = [originOf(env, site)];
   const toolSlugs = new Set((site.tools || []).map((t) => t.slug));
   let p;

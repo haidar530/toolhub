@@ -14,7 +14,7 @@ The site moves without losing any work: the **D1 database, the R2 bucket (or D1 
 Internal links are root-relative, so they follow whatever domain serves the page. The admin dashboard shows the domain it uses and warns when `SITE_URL` and the last build disagree (Admin → Website settings → *Primary domain*).
 
 ## Step by step (Cloudflare dashboard only)
-1. **Decide brand and domain first.** "ToolHub" is a temporary name; check availability/trademarks before buying (owner decision). A rebrand is done under Admin → Website settings.
+1. **Decide brand and domain first.** "ToolHubs24" is the current name; check availability/trademarks before buying (owner decision). A rebrand is done under Admin → Website settings.
 2. **Buy or add the domain** (paid, needs your approval). Easiest: Cloudflare → **Domain Registration** (sold at cost) or **Websites → Add a site** for a domain bought elsewhere (Free plan; then change the name servers at the registrar).
 3. **Attach it to Pages:** Workers & Pages → your project → **Custom domains → Set up a custom domain** → `www.example.com` (and `example.com`). Cloudflare creates the DNS record and the TLS certificate. Choose one as primary; the other redirects to it (step 6).
 4. **Update the variables** (Settings → Variables and Secrets, **Production**): `SITE_DOMAIN` = `https://www.example.com` and `SITE_URL` = `https://www.example.com` (no trailing slash, no path). Leave `SETTINGS_URL` unchanged. Do the same in **Preview** only if previews should use it (usually leave previews on their own `*.pages.dev` address).

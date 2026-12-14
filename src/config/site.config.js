@@ -1,9 +1,9 @@
 // Central site configuration (built-in defaults). Rebrand WITHOUT editing code: use Website Settings in the admin dashboard and the SITE_DOMAIN / SITE_* variables (see WEBSITE-SETTINGS.md).
 // Editing this file still works for permanent changes (and public/images/logo.svg, public/favicon.svg).
-import { applySiteSettings, envSettings, normalizeDomain, validateSettings } from './site-settings.js';
-// "ToolHub" is a TEMPORARY development name; availability as a brand / trademark has NOT been checked.
+import { applySiteSettings, envSettings, normalizeDomain, validateSettings, DEFAULT_BRAND } from './site-settings.js';
+// "ToolHubs24" is the current public brand; availability as a brand / trademark has NOT been checked. Earlier names ("ToolHub", "AllToolsHub") are never applied from stored settings.
 export const site = {
-  name: 'AllToolsHub', // public brand since the rebrand from "ToolHub"; trademark and the alltoolshub.net domain are NOT checked/connected yet
+  name: DEFAULT_BRAND, // 'ToolHubs24' (src/config/site-settings.js); trademark and any custom domain are NOT checked/connected yet
   tagline: 'Free online tools for everyday tasks',
   description:
     'Free, fast and easy-to-use online tools for images, PDFs, text, calculations, design, SEO and more. No registration required.',
