@@ -1,7 +1,7 @@
 {
   "name": "toolhub",
   "version": "0.1.0",
-  "description": "Free online tools website (AllToolsHub)",
+  "description": "Free online tools website (ToolHubs24)",
   "scripts": {
     "dev": "node scripts/dev.js",
     "build": "node scripts/build.js",

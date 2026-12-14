@@ -1,4 +1,4 @@
-# AllToolsHub (formerly ToolHub)
+# ToolHubs24 (formerly ToolHub / AllToolsHub)
 
 110 free online tools for images, PDFs, calculators, text, SEO, design, business, utilities and developers. Static pages, all processing in the visitor's browser, no sign-up, no backend, no paid services. Built for Cloudflare Pages Free.
 

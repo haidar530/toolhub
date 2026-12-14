@@ -35,4 +35,4 @@ Saving a screenshot with text as a JPG produces fuzzy edges around letters; use 
 
 ## Check privacy
 
-Many online compressors upload your files to a server. The AllToolsHub image tools process files inside your browser, so nothing is sent anywhere. That matters for ID photos, documents and other private pictures.
+Many online compressors upload your files to a server. The ToolHubs24 image tools process files inside your browser, so nothing is sent anywhere. That matters for ID photos, documents and other private pictures.

@@ -29,7 +29,7 @@ function step1() {
 }
 
 async function step2(out, email, pw) {
-  const uri = K.otpauthUri({ issuer: 'ToolHub admin', account: email, seed: out.seed });
+  const uri = K.otpauthUri({ issuer: 'ToolHubs24 admin', account: email, seed: out.seed });
   const canvas = h('canvas', { width: 220, height: 220, role: 'img', 'aria-label': 'QR code for your authenticator app' });
   try { const QR = (await import('qrcode')).default; await QR.toCanvas(canvas, uri, { width: 220, margin: 1 }); } catch { /* the manual key below still works */ }
   const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 8, pattern: '[0-9 ]*' });

@@ -41,6 +41,19 @@ Do this after the first deployment that contains this feature and after *Set up 
 3. **First build:** if the first build fails because `/api/site-settings` does not exist yet, temporarily add `SETTINGS_OPTIONAL` = `1` (build variable), retry the deployment, then delete that variable.
 4. **Sign-in:** `/api/site-settings` is public by design (the build reads it and it only holds public brand data); only `/api/admin/*` needs a sign-in. If you use the optional Cloudflare Access, do not put `/api/site-settings` behind it.
 
+## Troubleshooting: "Save works but Publish to all pages does not"
+
+Saving only writes to the D1 database (`settings` table). Publishing needs two more things, both set in the Cloudflare dashboard (nothing else, no terminal):
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Publish answers **"Publishing from the dashboard is not set up…"** (HTTP 409) | The `DEPLOY_HOOK_URL` secret is missing or not a Cloudflare Pages deploy-hook URL (`https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/…`) | Steps 1-2 above: create the deploy hook, add it as the `DEPLOY_HOOK_URL` **Secret** in the **Production** environment, then redeploy once (variables only apply to new deployments) |
+| Publish is accepted and a build runs, but the pages keep the old values | `SETTINGS_URL` is missing, so the build never reads the saved settings | Add `SETTINGS_URL` = `https://toolhub-5a1.pages.dev/api/site-settings` (Text, Production) and redeploy |
+| The first build fails with "settings … unreachable" | `/api/site-settings` is not deployed yet on a brand-new project | Step 3 above (`SETTINGS_OPTIONAL` = `1`, once) |
+| Variables were added to Preview only | Production and Preview are separate environments | Add them to **Production** (and Preview if wanted) |
+
+The *Publish* button is enabled only when the dashboard reports that `DEPLOY_HOOK_URL` is valid. A stored brand name that equals an earlier name ("AllToolsHub" or "ToolHub") is ignored everywhere (public settings API, build, admin form and publish status), so it can never override the current built-in brand "ToolHubs24". Nothing is deleted from the database; pressing **Save settings** once stores the cleaned values.
+
 ## Daily workflow: rebrand the whole site
 
 1. Open **Admin → Website settings**. Fill in any fields (empty = built-in default).

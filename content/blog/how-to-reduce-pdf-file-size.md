@@ -16,7 +16,7 @@ Most oversized PDFs are large because of embedded images: scans, photos and scre
 
 A light clean-up rewrites the file structure and can save a little without changing how pages look. A stronger approach converts each page to a lower-resolution image, which can shrink scans dramatically but turns text into pixels, so it can no longer be selected or searched.
 
-The AllToolsHub compressor offers both and always keeps your original file if the result would not be smaller.
+The ToolHubs24 compressor offers both and always keeps your original file if the result would not be smaller.
 
 ## Practical tips
 

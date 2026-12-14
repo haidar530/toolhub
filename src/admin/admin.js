@@ -302,7 +302,7 @@ async function backupPanel() {
   file.addEventListener('change', async () => {
     preview.replaceChildren(); const f = file.files[0]; if (!f) return;
     if (f.size > 10_000_000) { preview.replaceChildren(msg('err', 'This file is larger than 10 MB, which is the most one restore accepts.')); return; }
-    let backup; try { backup = JSON.parse(await f.text()); } catch { preview.replaceChildren(msg('err', 'This file is not valid JSON, so it cannot be a ToolHub backup. Nothing was changed.')); return; }
+    let backup; try { backup = JSON.parse(await f.text()); } catch { preview.replaceChildren(msg('err', 'This file is not valid JSON, so it cannot be a ToolHubs24 backup. Nothing was changed.')); return; }
     preview.replaceChildren(msg('ok', 'Checking the file…'));
     let r; try { r = await api('/restore/preview', { method: 'POST', body: { backup } }); } catch (x) { preview.replaceChildren(msg('err', x.message, x.details)); return; }
     if (!r.ok) { preview.replaceChildren(msg('err', 'This backup cannot be restored. Nothing was changed.', r.errors), ...(r.warnings.length ? [msg('warn', 'Notes', r.warnings)] : [])); return; }

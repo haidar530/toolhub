@@ -57,9 +57,22 @@ export const safeDomain = (v) => { try { return normalizeDomain(v); } catch { re
 
 export const faviconType = (href) => { const e = String(href || '').split('?')[0].split('.').pop().toLowerCase(); return ({ svg: 'image/svg+xml', png: 'image/png', ico: 'image/x-icon', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' })[e] || 'image/png'; };
 
+/** Built-in brand name (the default used when no dashboard/env brand is set). */
+export const DEFAULT_BRAND = 'ToolHubs24';
+/** Earlier public/development brand names. A stored brand name equal to one of these is a leftover and must never override the current brand. */
+export const LEGACY_BRANDS = ['AllToolsHub', 'ToolHub'];
+/** Returns a copy of the settings without a brandName that is a legacy brand (non-destructive: nothing is deleted from D1 until the next Save). */
+export function dropLegacyBrand(s) {
+  if (!s || typeof s !== 'object') return s;
+  const b = String(s.brandName || '').trim().toLowerCase();
+  if (!b || !LEGACY_BRANDS.some((l) => l.toLowerCase() === b)) return s;
+  const { brandName, ...rest } = s; return rest;
+}
+
 /** Apply validated settings to the `site` object (mutates it). */
 export function applySiteSettings(site, s) {
   if (!s) return site;
+  s = dropLegacyBrand(s);
   if (s.brandName) site.name = s.brandName;
   if (s.tagline) site.tagline = s.tagline;
   if (s.metaDescription) site.description = s.metaDescription;
