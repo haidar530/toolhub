@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { pw, dist, record, results } from './lib.js';
 import { makeEnv, PNG } from '../helpers/cms-env.js';
+import { handleAuth } from '../../src/cms/passauth.js';
 import { handleAdminApi, adminGate } from '../../src/cms/adminApi.js';
 import { handlePublicApi } from '../../src/cms/publicApi.js';
 import { blogResponse } from '../../src/cms/blog.js';
@@ -39,7 +40,8 @@ const server = http.createServer(async (nreq, nres) => {
   let res;
   try {
     const env = { ...T.env, SITE_URL: `http://localhost:${PORT}` };
-    if (url.pathname.startsWith('/api/admin')) res = await handleAdminApi(req, env, deps);
+    if (url.pathname.startsWith('/api/auth')) res = await handleAuth(req, env);
+    else if (url.pathname.startsWith('/api/admin')) res = await handleAdminApi(req, env, deps);
     else if (url.pathname.startsWith('/api/v1')) res = await handlePublicApi(req, env);
     else if (url.pathname === '/api/site-settings') res = await handleSiteSettings(req, env);
     else if (url.pathname === '/sitemap-blog.xml') res = await blogSitemap(req, env);
