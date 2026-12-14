@@ -8,7 +8,7 @@ Cloudflare-native, free-tier friendly, no external services:
 | Public blog pages | **Pages Functions** (`functions/blog/[[path]].js`) rendering from D1 | Server-rendered HTML with full SEO tags in the first response; no site rebuild to publish. Static tool pages are untouched. |
 | Content storage | **D1** (SQLite) | Free allowance is large; real SQL (search, pagination, joins); built-in backups (Time Travel). |
 | Images | **R2**, falling back to D1 (≤ 1.5 MB) when no R2 bucket is bound | R2 needs a payment method; the fallback keeps the CMS usable without one. |
-| Login | **Cloudflare Access** (free ≤ 50 users) + server-side JWT verification + `ADMIN_EMAILS` allow-list | No passwords or sessions to build or leak; no public registration exists. |
+| Login | **Built-in password + authenticator (TOTP)** with server-side sessions in D1, credentials in two Cloudflare secrets (`AUTH_SECRET`, `ADMIN_CREDENTIALS`); see `AUTH-SECURITY.md`. Cloudflare Access remains an optional alternative mode | Free, no payment method, no public registration, nothing domain-specific. |
 | External integrations | `/api/v1/*` with scoped, revocable, hashed Bearer keys and per-key rate limiting | Platform independent. |
 | Sitemap | `/sitemap-blog.xml` generated from D1 on request (5 min edge cache) | Updates on publish/update/unpublish with no rebuild. The static `sitemap.xml` (tools and pages) is unchanged. |
 
@@ -19,7 +19,7 @@ Rejected: a separate Worker (Pages Functions are enough and deploy with the site
 browser/crawler ──► Cloudflare Pages
    static files (tools, legal pages, /blog/ fallback)  ← served directly, no function
    /blog/*  ─► functions/blog/[[path]].js ─► src/cms/blog.js ─► D1 ─► HTML = page shell (dist/_cms/site.json) + article
-   /admin/* ─► functions/admin/_middleware.js ─► verify Access JWT + ADMIN_EMAILS ─► static dashboard
+   /admin/* ─► functions/admin/_middleware.js ─► verify session cookie (D1) ─► static dashboard (else 303 → /admin-login/)
    /api/admin/* ─► src/cms/adminApi.js (JWT + CSRF check on every request)
    /api/v1/*    ─► src/cms/publicApi.js (Bearer key + scope + rate limit)
    /media/*     ─► R2 (or D1) with nosniff and a sandboxing CSP
@@ -35,7 +35,7 @@ The **page shell** is the real site header, footer, CSS and scripts. `scripts/bu
 ## Security model
 | Threat | Control |
 |---|---|
-| Unauthorised admin access | Access in front **and** server-side JWT signature/issuer/audience/expiry check + email allow-list on every admin page and API call; fail-closed when unconfigured. |
+| Unauthorised admin access | Server-side session check (HMAC-signed cookie, hashed id in D1, idle + absolute expiry) plus CSRF token on every admin page and API call; password + TOTP + rate limits + replay protection at sign-in; fail-closed when unconfigured. |
 | CSRF | Writes require same-origin `Origin`/`Sec-Fetch-Site` and the custom header `X-Requested-With: toolhub-admin`; JSON content type; no CORS. |
 | XSS | Allow-list HTML sanitizer on save (`src/cms/sanitize.js`: no scripts/styles/iframes/forms/handlers/`style`; URL scheme allow-list; images only from this site); everything else is escaped on output; JSON-LD escapes `<`; strict CSP (`default-src 'self'`, no inline script except the theme hash) is added to function responses. |
 | SQL injection | Only bound parameters; dynamic SQL uses fixed column names; LIKE wildcards escaped. |

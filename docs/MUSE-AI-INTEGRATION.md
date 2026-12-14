@@ -22,7 +22,7 @@ Use the manual route in `docs/PUBLISHING-WORKFLOW.md` (copy/paste or Markdown/HT
 Never paste a key into a chat, email or public repository. One key per tool, named after it. Rotate by creating a new key and revoking the old one. The API cannot delete articles, read drafts without `articles:write`, manage keys or users, or touch the admin area. Rate limit: 60 requests/minute per key (variable `API_RATE_LIMIT_PER_MINUTE`).
 
 ## Requirements on the Cloudflare side
-`/api/v1/*` must **not** be inside the Access application (Access would block the platform). Only `/admin*` and `/api/admin*` are protected by Access.
+`/api/v1/*` is authenticated only by API keys (`Authorization: Bearer thk_…`), never by the admin session cookie, so the integration is unaffected by the admin sign-in. (If you ever turn on the optional Cloudflare Access, keep `/api/v1/*` outside it.)
 
 ## To verify before relying on it (open tasks)
 - Whether Muse AI can send authenticated REST calls or webhooks and in what payload shape (a small field-mapping adapter may be needed; it would be a code change).

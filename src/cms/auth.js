@@ -1,9 +1,12 @@
 // Authentication.
-//  * Admin dashboard: Cloudflare Access puts a signed JWT in the Cf-Access-Jwt-Assertion header. We verify its signature, issuer,
+//  * Admin dashboard, mode 1 (default, free, no card): built-in password + authenticator-app sign-in with server-side sessions (passauth.js, AUTH-SECURITY.md).
+//    Active when the AUTH_SECRET and ADMIN_CREDENTIALS secrets exist. In that mode Cloudflare Access tokens are NOT accepted.
+//  * Admin dashboard, mode 2 (optional): Cloudflare Access puts a signed JWT in the Cf-Access-Jwt-Assertion header. We verify its signature, issuer,
 //    audience and expiry ourselves (server-side) and require the email to be in ADMIN_EMAILS. Without configuration everything is denied.
 //  * External API: revocable Bearer tokens (only a SHA-256 hash is stored), with scopes and per-key rate limits.
 import * as S from './store.js';
 import { sha256Hex } from './service.js';
+import { passwordAuthConfigured, sessionFromRequest, csrfValid } from './passauth.js';
 
 const b64uToBytes = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - (s.length % 4)) % 4); const bin = atob(s); return Uint8Array.from(bin, (c) => c.charCodeAt(0)); };
 const b64uJson = (s) => JSON.parse(new TextDecoder().decode(b64uToBytes(s)));
@@ -17,10 +20,12 @@ async function getJwks(team, fetchFn) {
 export const clearAuthCache = () => jwksCache.clear();
 
 export const adminEmails = (env) => String(env.ADMIN_EMAILS || '').split(/[,\s;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean);
+export const adminAuthMode = (env) => (passwordAuthConfigured(env) ? 'password' : accessConfigured(env) ? 'access' : 'none');
 export const accessConfigured = (env) => !!(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD && adminEmails(env).length);
 
 export async function authenticateAdmin(request, env, { fetchFn = fetch, now = Date.now() } = {}) {
-  if (!accessConfigured(env)) return { ok: false, status: 503, error: 'Admin access is not configured. Set ACCESS_TEAM_DOMAIN, ACCESS_AUD and ADMIN_EMAILS (see ADMIN-SETUP.md).' };
+  if (passwordAuthConfigured(env)) return sessionFromRequest(request, env, now);
+  if (!accessConfigured(env)) return { ok: false, status: 503, error: 'Admin access is not configured. Open /auth-setup/ and add AUTH_SECRET and ADMIN_CREDENTIALS (see ADMIN-SETUP.md).' };
   const cookie = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get('Cookie') || '')?.[1];
   const token = request.headers.get('Cf-Access-Jwt-Assertion') || cookie;
   if (!token) return { ok: false, status: 401, error: 'Sign in required' };
@@ -44,12 +49,13 @@ export async function authenticateAdmin(request, env, { fetchFn = fetch, now = D
 }
 
 /** Blocks cross-site form posts and scripts: state-changing admin requests must be same-origin and carry a custom header. */
-export function csrfCheck(request) {
+export async function csrfCheck(request, auth) {
   const m = request.method.toUpperCase(); if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return true;
   const origin = request.headers.get('Origin'); const u = new URL(request.url);
   if (origin) { try { if (new URL(origin).host !== u.host) return false; } catch { return false; } }
   else if (request.headers.get('Sec-Fetch-Site') && !['same-origin', 'none'].includes(request.headers.get('Sec-Fetch-Site'))) return false;
-  return request.headers.get('X-Requested-With') === 'toolhub-admin';
+  if (request.headers.get('X-Requested-With') !== 'toolhub-admin') return false;
+  return auth?.csrf ? csrfValid(request, auth) : true; // password sign-in: every state-changing request must also carry the session-bound CSRF token
 }
 
 export const parseBearer = (request) => { const m = /^Bearer\s+(thk_[A-Za-z0-9]{8}_[A-Za-z0-9]{20,64})$/.exec(request.headers.get('Authorization') || ''); return m ? m[1] : null; };

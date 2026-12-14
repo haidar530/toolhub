@@ -203,3 +203,12 @@ export function adminPage({ assets, adminAssets }) {
   const body = `<div class="container admin-wrap"><h1>Admin dashboard</h1><div id="admin-root" aria-live="polite"><p class="muted">Loading the dashboard…</p></div><noscript><p class="status warn">The dashboard needs JavaScript.</p></noscript></div>`;
   return page({ title: 'Admin dashboard', description: 'Private administration area.', path: '/admin/', body, assets: { ...assets, extraScripts: [adminAssets.js] }, noindex: true, extraHead: `<link rel="stylesheet" href="${adminAssets.css}">` });
 }
+
+export function loginPage({ assets, adminAssets }) {
+  const body = `<div class="container admin-wrap" style="max-width:30rem"><h1>Admin sign-in</h1><div id="login-root" aria-live="polite"><p class="muted">Loading…</p></div><noscript><p class="status warn">Signing in needs JavaScript.</p></noscript></div>`;
+  return page({ title: 'Admin sign-in', description: 'Private administration area.', path: '/admin-login/', body, assets: { ...assets, extraScripts: [adminAssets.login] }, noindex: true, extraHead: `<link rel="stylesheet" href="${adminAssets.css}">` });
+}
+export function authSetupPage({ assets, adminAssets }) {
+  const body = `<div class="container admin-wrap" style="max-width:46rem"><h1>Create admin sign-in credentials</h1><p class="muted">This page works entirely inside your browser. It makes no network requests and stores nothing.</p><div id="setup-root" aria-live="polite"><p class="muted">Loading…</p></div><noscript><p class="status warn">This page needs JavaScript.</p></noscript></div>`;
+  return page({ title: 'Create admin credentials', description: 'Private setup page.', path: '/auth-setup/', body, assets: { ...assets, extraScripts: [adminAssets.setup] }, noindex: true, extraHead: `<link rel="stylesheet" href="${adminAssets.css}">` });
+}

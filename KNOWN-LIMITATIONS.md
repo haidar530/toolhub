@@ -46,7 +46,7 @@ Honest list of what the tools do **not** do, and what has not been verified.
 ## Blog CMS and admin dashboard
 (Full task list: `docs/REMAINING-WORK.md`.)
 - **Not tested against real Cloudflare services.** The environment used to build it cannot reach Cloudflare. Tests run the real Function code against real SQL (SQLite via `node:sqlite`, which D1 is built on), an in-memory R2 stand-in and a fake Cloudflare Access issuer that signs real RSA JWTs. Behaviour on the real D1/R2/Access is unverified until you complete `ADMIN-SETUP.md` and try it.
-- **Manual setup is required** (D1 database, bindings, Access application, three variables). Until then `/blog/` shows the static empty state and `/admin/` refuses everyone.
+- **Manual setup is required** (D1 database, bindings, two sign-in secrets generated at `/auth-setup/`). Until then `/blog/` shows the static empty state and `/admin/` refuses everyone.
 - **R2 needs a payment method** on the Cloudflare account. Without it, images are stored in D1 (max 1.5 MB each). Paid services are not enabled by this change.
 - **Free-tier limits** apply (Functions 100k requests/day, D1 5M reads / 100k writes per day). Public blog pages are cached at the edge for 60 seconds, so a publish can take up to a minute to appear for visitors; the sitemap can lag up to 5 minutes.
 - **Editor is basic.** The rich-text editor uses the browser's built-in contenteditable commands (headings, lists, links, images, quotes, code, tables via HTML source). No collaborative editing, revision history or autosave.

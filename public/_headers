@@ -38,3 +38,10 @@
 /_cms/*
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+
+/admin-login/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+/auth-setup/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow

@@ -39,7 +39,7 @@ Do this after the first deployment that contains this feature and after *Set up 
    Keep `SETTINGS_URL` on the permanent `*.pages.dev` address of the project even after you attach a custom domain: that address does not change when you migrate.
 2. **Create the deploy hook:** project → **Settings → Builds → Deploy hooks → Add deploy hook** → name `Publish website settings`, production branch `main` → copy the URL (it starts with `https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/`) and save it as the `DEPLOY_HOOK_URL` secret. Anyone who has this URL can trigger a rebuild, so treat it like a password. Rebuilds are free (the free plan includes 500 builds per month; check Cloudflare's current limits).
 3. **First build:** if the first build fails because `/api/site-settings` does not exist yet, temporarily add `SETTINGS_OPTIONAL` = `1` (build variable), retry the deployment, then delete that variable.
-4. **Cloudflare Access:** the admin application must protect only `/admin` and `/api/admin`. Do **not** put `/api/site-settings` behind Access, because the build cannot sign in.
+4. **Sign-in:** `/api/site-settings` is public by design (the build reads it and it only holds public brand data); only `/api/admin/*` needs a sign-in. If you use the optional Cloudflare Access, do not put `/api/site-settings` behind it.
 
 ## Daily workflow: rebrand the whole site
 
@@ -64,7 +64,7 @@ Does **not** change by itself:
 
 * Text is limited and cannot contain `<`, `>` or control characters; email and social links are validated (social links must be `https://`).
 * Images must be a path on this site (`/media/…`, `/images/…`) with an allowed extension, or an `https://` address. `javascript:`, `data:`, `http:`, protocol-relative and credential-bearing addresses are rejected, both by the dashboard API and again by the build.
-* Only signed-in admins (Cloudflare Access + `ADMIN_EMAILS`) can read or change settings; every change is recorded in the activity log. API keys cannot change settings.
+* Only signed-in admins (password + authenticator sign-in) can read or change settings; every change is recorded in the activity log. API keys cannot change settings.
 * All values are HTML-escaped when pages are built.
 * The deploy hook URL is only called when it matches Cloudflare's deploy-hook address format.
 
@@ -83,7 +83,7 @@ Does **not** change by itself:
 
 | Symptom | Fix |
 |---|---|
-| Build fails with “dashboard settings could not be loaded” | Check `SETTINGS_URL` opens in a browser and shows JSON starting with `{"settings"`. Make sure Access does not protect it. Add `SETTINGS_OPTIONAL=1` only as a temporary workaround. |
+| Build fails with “dashboard settings could not be loaded” | Check `SETTINGS_URL` opens in a browser and shows JSON starting with `{"settings"`. Make sure nothing (such as Cloudflare Access) protects it. Add `SETTINGS_OPTIONAL=1` only as a temporary workaround. |
 | “Publishing from the dashboard is not set up” | Add the `DEPLOY_HOOK_URL` secret, redeploy once. Or use *Retry deployment*. |
 | Status stays “not on the live pages yet” after publishing | The build may still be running or may have failed; open Deployments and read the build log. A failed build leaves the old site live. |
 | Logo or favicon is broken after publishing | The saved path must exist (upload it in the same dashboard) and be PNG/JPG/WebP/GIF (logo may also be SVG, favicon ICO/SVG). |

@@ -7,7 +7,7 @@ State: PR #10 (`claude/blog-cms`) is open, **not merged**, production unchanged.
 |---|---|---|---|
 | 1 | Review and merge PR #10 when satisfied | GitHub | |
 | 2 | Create D1 `toolhub-cms`, bind as `DB` (Production) | Cloudflare dashboard | ADMIN-SETUP Steps 2, 4 |
-| 3 | Cloudflare Access application for `/admin*` and `/api/admin*`; variables `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_EMAILS` | Zero Trust, Pages settings | Steps 5, 6 |
+| 3 | Generate sign-in credentials at `/auth-setup/`, add secrets `AUTH_SECRET` and `ADMIN_CREDENTIALS` (no card, no Access) | Pages settings | Steps 5, 6 |
 | 4 | Redeploy, sign in, press **Set up database**, create author/category | `/admin/` | Step 7 |
 | 5 | Optional: test first on the preview deployment with `toolhub-cms-preview` | | "Testing on the preview deployment" |
 | 6 | Optional and **paid-method-gated**: R2 bucket `toolhub-media` bound as `MEDIA` | | Step 3 (needs your approval) |
@@ -19,7 +19,7 @@ State: PR #10 (`claude/blog-cms`) is open, **not merged**, production unchanged.
 | 11 | AdSense/analytics: only after domain + consent management decisions | | ADSENSE-CHECKLIST |
 
 ## B. Unverified (cannot be tested from the build environment)
-- Behaviour on real D1, R2 and Cloudflare Access. Tests use real SQL (SQLite), an in-memory R2 stand-in and a fake Access issuer producing real RSA JWTs. Expect to fix small differences found during the first real run (the most likely spots: Access cookie/JWT header names behind the preview hostname, binding names, first-run schema creation).
+- Behaviour on real D1, R2 and Cloudflare Access. Tests use real SQL (SQLite), an in-memory R2 stand-in, a fake Access issuer producing real RSA JWTs, and the real password/TOTP sign-in code with computed authenticator codes. Expect to fix small differences found during the first real run (the most likely spots: Access cookie/JWT header names behind the preview hostname, binding names, first-run schema creation).
 - Production and preview pages could not be opened from this environment; only the Cloudflare build status was checked.
 - Whether Muse AI (or any specific platform) can call `/api/v1` (`docs/MUSE-AI-INTEGRATION.md`).
 - Free-tier numbers quoted in the docs are from memory of Cloudflare's published limits; verify on Cloudflare's pricing pages.
@@ -33,7 +33,7 @@ State: PR #10 (`claude/blog-cms`) is open, **not merged**, production unchanged.
 6. Tags are created from the article form; there is no separate tag-management screen. Author avatars are not implemented.
 7. One scheduled-publish mechanism only (date check at request time); no email/social notifications.
 8. Rate limiting is stored in D1 (one small write per API call).
-9. `/api/v1` must stay outside Access; a misconfigured Access application that covers it would block API clients.
+9. `/api/v1` uses API keys only; the admin session cookie never works there. (If you ever enable the optional Cloudflare Access, keep `/api/v1` outside it.)
 10. The 15 file-based article drafts are not imported; they stay unpublished (paste them through **Import** after review).
 11. The static `/blog/` page remains as fallback when the database is not connected.
 

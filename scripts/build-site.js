@@ -33,14 +33,14 @@ fs.writeFileSync(path.join(root, 'src/client/tool-map.generated.js'),
 // 2. bundle
 const common = { bundle: true, minify: !process.env.NO_MIN, sourcemap: false, target: ['es2021', 'chrome100', 'safari15', 'firefox100'], logLevel: 'warning', legalComments: 'none' };
 const res = await esbuild.build({
-  ...common, entryPoints: { main: 'src/client/main.js', 'tool-page': 'src/client/tool-page.js', site: 'src/styles/index.css', admin: 'src/admin/admin.js', 'admin-ui': 'src/admin/admin.css' },
+  ...common, entryPoints: { main: 'src/client/main.js', 'tool-page': 'src/client/tool-page.js', site: 'src/styles/index.css', admin: 'src/admin/admin.js', 'admin-login': 'src/admin/login.js', 'admin-setup': 'src/admin/auth-setup.js', 'admin-ui': 'src/admin/admin.css' },
   outdir: path.join(dist, 'assets'), format: 'esm', splitting: true, entryNames: '[name]-[hash]', chunkNames: 'chunks/[name]-[hash]', assetNames: 'media/[name]-[hash]',
   metafile: true, loader: { '.wasm': 'file', '.woff2': 'file', '.mjs': 'js' }, define: { 'process.env.NODE_ENV': '"production"' },
 });
 const out = Object.entries(res.metafile.outputs).filter(([, o]) => o.entryPoint);
 const find = (n, ext) => { const e = out.find(([f, o]) => o.entryPoint.endsWith(n) && f.endsWith(ext)); return '/' + path.relative(dist, path.resolve(root, e[0])).replace(/\\/g, '/'); };
 const assets = { css: find('index.css', '.css'), main: find('main.js', '.js'), toolPage: find('tool-page.js', '.js') };
-const adminAssets = { js: find('admin.js', '.js'), css: find('admin.css', '.css') };
+const adminAssets = { js: find('admin.js', '.js'), css: find('admin.css', '.css'), login: find('login.js', '.js'), setup: find('auth-setup.js', '.js') };
 // workers (classic scripts with stable names)
 for (const w of fs.readdirSync(path.join(root, 'src/workers')).filter((f) => f.endsWith('.js'))) {
   await esbuild.build({ ...common, entryPoints: [path.join(root, 'src/workers', w)], outfile: path.join(dist, 'assets', w), format: 'iife' });
@@ -94,13 +94,15 @@ write('404.html', P.notFoundPage(ctx));
   write('_cms/site.json', JSON.stringify({ name: site.name, domain: site.domain, logo: site.logo, defaultOgImage: site.defaultOgImage, settingsHash: process.env.SITE_SETTINGS_HASH || '', builtAt: new Date().toISOString(), titleTemplate, toolCount: pub.length, shell,
     tools: pub.map((t) => ({ slug: t.slug, name: t.name, url: t.url, category: t.category, description: t.description })) }));
   write('admin/index.html', P.adminPage({ assets, adminAssets }));
+  write('admin-login/index.html', P.loginPage({ assets, adminAssets }));
+  write('auth-setup/index.html', P.authSetupPage({ assets, adminAssets }));
 }
 
 // 4. search index, sitemap, robots, ads.txt, headers
 write('search-index.json', JSON.stringify(pub.map((t) => ({ name: t.name, url: t.url, category: categoryById[t.category].name, description: t.description, keywords: t.keywords }))));
 const lm = site.legalLastUpdated;
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${esc(abs(p.url))}</loc>${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
-write('robots.txt', `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${abs('/sitemap.xml')}\nSitemap: ${abs('/sitemap-blog.xml')}\n`);
+write('robots.txt', `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /admin-login/\nDisallow: /auth-setup/\nDisallow: /api/\n\nSitemap: ${abs('/sitemap.xml')}\nSitemap: ${abs('/sitemap-blog.xml')}\n`);
 if (adsActive() && ads.adsTxt) write('ads.txt', ads.adsTxt + '\n');
 const hash = crypto.createHash('sha256').update(themeBootScript).digest('base64');
 const csp = [`default-src 'self'`, `script-src 'self' 'sha256-${hash}' 'wasm-unsafe-eval'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `media-src 'self' blob: data:`, `font-src 'self'`, `connect-src 'self' blob: data:`, `worker-src 'self' blob:`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');

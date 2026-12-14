@@ -2,7 +2,7 @@
 import * as S from './store.js';
 import * as V from './service.js';
 import { ensureSchema } from './schema.js';
-import { authenticateAdmin, csrfCheck, accessConfigured } from './auth.js';
+import { authenticateAdmin, csrfCheck, accessConfigured, adminAuthMode } from './auth.js';
 import { json, errorJson, readJson, intParam } from './http.js';
 import { slugify, isValidSlug } from './slug.js';
 import { getSiteData, originOf } from './site-data.js';
@@ -17,7 +17,7 @@ const need = (env) => { if (!env.DB) throw new V.HttpError(503, 'The database is
 export async function handleAdminApi(request, env, deps = {}) {
   const auth = await authenticateAdmin(request, env, deps);
   if (!auth.ok) return errorJson(auth.status, auth.error);
-  if (!csrfCheck(request)) return errorJson(403, 'Cross-site request blocked');
+  if (!(await csrfCheck(request, auth))) return errorJson(403, 'Cross-site request blocked');
   const url = new URL(request.url); const path = url.pathname.replace(/^\/api\/admin/, '') || '/'; const method = request.method.toUpperCase(); const actor = auth.email;
   try { return await route({ request, env, url, path, method, actor, deps }); } catch (e) {
     if (e instanceof V.HttpError) return errorJson(e.status, e.message, e.details);
@@ -35,7 +35,7 @@ async function route({ request, env, url, path, method, actor, deps }) {
   if (path === '/me' && method === 'GET') return json({ email: actor });
   if (path === '/status' && method === 'GET') {
     let schema = false; if (env.DB) { try { await env.DB.prepare('SELECT 1 FROM articles LIMIT 1').first(); schema = true; } catch { schema = false; } }
-    return json({ access: accessConfigured(env), database: !!env.DB, schema, storage: env.MEDIA ? 'r2' : env.DB ? 'd1' : 'none', siteUrl: originOf(env, site), apiRateLimit: Number(env.API_RATE_LIMIT_PER_MINUTE) || 60 });
+    return json({ access: accessConfigured(env) || adminAuthMode(env) === 'password', authMode: adminAuthMode(env), database: !!env.DB, schema, storage: env.MEDIA ? 'r2' : env.DB ? 'd1' : 'none', siteUrl: originOf(env, site), apiRateLimit: Number(env.API_RATE_LIMIT_PER_MINUTE) || 60 });
   }
   if (path === '/setup' && method === 'POST') { need(env); await ensureSchema(env.DB); await S.audit(env.DB, actor, 'setup'); return json({ ok: true }); }
   if (path === '/tools' && method === 'GET') return json({ tools: (site.tools || []).map(({ slug, name, url: u, category }) => ({ slug, name, url: u, category })) });
@@ -151,6 +151,7 @@ async function route({ request, env, url, path, method, actor, deps }) {
 export async function adminGate(request, env, deps) {
   const a = await authenticateAdmin(request, env, deps);
   if (a.ok) return null;
+  if (a.status === 401 && adminAuthMode(env) === 'password' && ['GET', 'HEAD'].includes(request.method)) { const u = new URL(request.url); return new Response(null, { status: 303, headers: { Location: `/admin-login/?next=${encodeURIComponent(u.pathname + u.search)}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } }); }
   const msg = a.status === 503 ? 'Admin access is not configured yet. See ADMIN-SETUP.md.' : a.status === 403 ? 'Access denied.' : 'Sign-in required.';
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>${msg}</title><p>${msg}</p>`, { status: a.status === 503 ? 503 : a.status === 403 ? 403 : 401, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } });
 }

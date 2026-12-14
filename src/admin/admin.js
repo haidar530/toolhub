@@ -7,12 +7,21 @@ import { slugify } from '../cms/slug.js';
 const root = document.getElementById('admin-root');
 const state = { tools: null, cats: null, authors: null, status: null, dirty: false };
 
+let csrfToken = '';
+const toLogin = () => location.replace('/admin-login/?next=' + encodeURIComponent('/admin/' + location.hash));
+async function loadSession() {
+  try { const s = await (await fetch('/api/auth/session', { credentials: 'same-origin' })).json(); if (s.authenticated) { csrfToken = s.csrf; state.email = s.email; state.mode = 'password'; } } catch { /* access mode or offline: the first API call reports it */ }
+}
+async function signOut(everywhere) {
+  try { await fetch('/api/auth/' + (everywhere ? 'logout-all' : 'logout'), { method: 'POST', headers: { 'X-Requested-With': 'toolhub-admin', 'X-CSRF-Token': csrfToken }, credentials: 'same-origin' }); } finally { location.replace('/admin-login/'); }
+}
 async function api(path, { method = 'GET', body, form } = {}) {
-  const headers = { 'X-Requested-With': 'toolhub-admin' };
+  const headers = { 'X-Requested-With': 'toolhub-admin' }; if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch('/api/admin' + path, { method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
   const ct = res.headers.get('Content-Type') || '';
   const data = ct.includes('json') ? await res.json() : await res.text();
+  if (res.status === 401 && state.mode === 'password') toLogin();
   if (!res.ok) { const e = new Error(data?.error || `Request failed (${res.status})`); e.details = data?.details; e.status = res.status; throw e; }
   return data;
 }
@@ -31,7 +40,7 @@ function dialog(title, content, { wide } = {}) {
 // ---------------------------------------------------------------- layout
 const ROUTES = [['', 'Dashboard'], ['articles', 'Articles'], ['media', 'Media'], ['people', 'Authors & categories'], ['website', 'Website settings'], ['api', 'API keys'], ['settings', 'Settings & backup']];
 function shell(active, ...content) {
-  root.replaceChildren(h('div', { class: 'adm-bar' }, h('h2', {}, 'Manage your website'), h('div', {}, h('a', { class: 'btn btn-secondary btn-sm', href: '/blog/' }, 'View blog'))),
+  root.replaceChildren(h('div', { class: 'adm-bar' }, h('h2', {}, 'Manage your website'), h('div', { class: 'adm-actions' }, h('a', { class: 'btn btn-secondary btn-sm', href: '/blog/' }, 'View blog'), state.mode === 'password' ? [h('span', { class: 'muted' }, state.email), btn('Sign out', () => signOut(false)), btn('Sign out everywhere', () => signOut(true))] : null)),
     h('nav', { class: 'adm-nav', 'aria-label': 'Admin sections' }, ROUTES.map(([r, t]) => h('a', { href: '#/' + r, ...(active === r ? { 'aria-current': 'page' } : {}) }, t))), h('div', { style: { marginTop: '1rem' } }, content));
 }
 async function loadRefs(force) {
@@ -354,4 +363,5 @@ async function render() {
 let lastHash = location.hash;
 window.addEventListener('hashchange', () => { if (state.dirty && !confirm('You have unsaved changes. Leave this page?')) { history.replaceState(null, '', lastHash || '#/'); return; } state.dirty = false; lastHash = location.hash; render(); });
 window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
-render();
+const note = sessionStorage.getItem('toolhub-admin-note'); sessionStorage.removeItem('toolhub-admin-note');
+loadSession().then(async () => { await render(); if (note) root.prepend(msg('warn', note)); });
