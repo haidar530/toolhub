@@ -7,6 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { publishedTools } from '../../src/config/tools.registry.js';
+import { site as defaultSite } from '../../src/config/site.config.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rebrand-'));
@@ -72,7 +73,7 @@ describe('rebrand and domain change across the whole website', () => {
 describe('build safety', () => {
   it('without any settings the defaults are unchanged (default domain and brand)', async () => {
     const d = path.join(tmp, 'dist-default'); const r = await run({}, d); expect(r.code, r.out).toBe(0);
-    expect(read(d, 'sitemap.xml')).toContain(`https://${OLD_HOST}/`); expect(read(d, 'index.html')).toContain('<span>ToolHub</span>'); expect(read(d, 'index.html')).toContain('type="image/svg+xml"');
+    expect(read(d, 'sitemap.xml')).toContain(`https://${OLD_HOST}/`); expect(read(d, 'index.html')).toContain(`<span>${defaultSite.name}</span>`); expect(read(d, 'index.html')).toContain('type="image/svg+xml"');
   }, 120000);
   it('loads the settings from SETTINGS_URL (the public /api/site-settings endpoint)', async () => {
     const srv = http.createServer((q, s) => { s.setHeader('Content-Type', 'application/json'); s.end(JSON.stringify({ settings: { brandName: 'Remote Brand' }, hash: 'x' })); }); await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));

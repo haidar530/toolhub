@@ -15,6 +15,7 @@ import { blogSitemap } from '../../src/cms/sitemap.js';
 import { serveMedia } from '../../src/cms/media.js';
 import { handleSiteSettings } from '../../src/cms/settings.js';
 import { serve } from '../../scripts/serve.js';
+import { site as brand } from '../../src/config/site.config.js';
 const require = createRequire(import.meta.url);
 const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'output');
@@ -100,7 +101,7 @@ await test('admin: write, save, publish an article with the rich text editor', a
   ok((await p.request.get(base + '/blog/compress-images-for-the-web/')).status() === 404, 'draft is not public');
   await p.getByRole('button', { name: 'Publish', exact: true }).click(); await p.locator('.status.ok', { hasText: 'Published' }).waitFor(); slug = await p.getByLabel('URL slug').inputValue();
   const pub = await ctx.newPage(); await pub.goto(`${base}/blog/${slug}/`); eq(await pub.locator('h1').innerText(), 'Compress images for the web');
-  eq(await pub.title(), 'Compress Images for the Web: A Short Guide | ToolHub'); eq(await pub.locator('link[rel=canonical]').getAttribute('href'), `${base}/blog/${slug}/`);
+  eq(await pub.title(), `Compress Images for the Web: A Short Guide | ${brand.name}`); eq(await pub.locator('link[rel=canonical]').getAttribute('href'), `${base}/blog/${slug}/`);
   ok((await pub.locator('.article-body strong').count()) >= 1, 'bold text saved'); ok(await pub.locator('a[href*="image-compressor"]').count() >= 1, 'internal tool link'); ok((await pub.locator('.breadcrumbs').innerText()).includes('Compress images'), 'breadcrumbs');
   const ld = await pub.locator('script[type="application/ld+json"]').allTextContents(); ok(ld.map((x) => JSON.parse(x)['@type']).includes('BlogPosting'), 'structured data parses');
   const html = await (await p.request.get(`${base}/blog/${slug}/`)).text(); ok(html.includes('<h1>Compress images for the web</h1>') && html.includes('name="description"'), 'content and meta are in the server HTML');
