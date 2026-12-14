@@ -78,11 +78,12 @@ export function footer() {
 
 const themeBoot = `(function(){try{var t=localStorage.getItem('theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})();`;
 export const themeBootScript = themeBoot;
+/** A long page title keeps its full wording: when the brand suffix would push it past 70 characters it is left off (the brand is still in og:site_name and the header). */
+const fitTitle = (full, title) => (full.length > 70 && title.length <= 70 ? title : full);
 
 /** Full HTML document. assets = { css, main, extraScripts[] } */
 export function page({ title, description, path: urlPath, body, assets, current = '', ld = [], og = {}, noindex = false, ogType = 'website', extraHead = '', canonical }) {
-  let full = title.includes(site.name) ? title : siteTitle(title);
-  if (full.length > 70 && title.length <= 70) full = title; // a long page title keeps its full wording; the brand then appears in og:site_name and the page header instead of the title suffix
+  const full = title.includes(site.name) ? title : siteTitle(title);
   const url = abs(canonical || urlPath);
   const image = abs(og.image || site.defaultOgImage);
   const pin = og.pinImage ? abs(og.pinImage) : abs(site.pinterestImage);
@@ -90,7 +91,7 @@ export function page({ title, description, path: urlPath, body, assets, current 
   return `<!doctype html>
 <html lang="en" data-theme="light"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(full)}</title>
+<title>${esc(fitTitle(full, title))}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(url)}">
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : '<meta name="robots" content="index,follow,max-image-preview:large">'}
