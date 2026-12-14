@@ -75,7 +75,7 @@ await run('dragging moves and corner handle resizes', 'image-cropper', async (p,
   ok(Number(await root.getByLabel('Crop left in pixels').inputValue()) > x0, 'moved right'); const hb = await p.locator('.crop-handle.se').boundingBox(); await p.mouse.move(hb.x + 9, hb.y + 9); await p.mouse.down(); await p.mouse.move(hb.x - 31, hb.y + 9, { steps: 4 }); await p.mouse.up();
   ok(Number(await root.getByLabel('Crop width in pixels').inputValue()) < w0, 'resized smaller');
   await p.locator('.crop-box').focus(); const l = Number(await root.getByLabel('Crop left in pixels').inputValue()); await p.keyboard.press('ArrowLeft'); eq(Number(await root.getByLabel('Crop left in pixels').inputValue()), l - 1);
-});
+}, { viewport: { width: 1280, height: 1500 } });
 await run('circle crop has transparent corners and opaque centre', 'circle-image-cropper', async (p, { root }) => {
   await put(p, await mk(p, { w: 300, h: 300, kind: 'flat', type: 'image/png' }), 'face.png', 'image/png'); await p.waitForSelector('.crop-box'); await root.getByLabel('Crop left in pixels').fill('0'); await root.getByLabel('Crop top in pixels').fill('0'); await root.getByLabel('Crop width in pixels').fill('200');
   const d = await saveDownload(p, () => root.getByRole('button', { name: 'Download circle crop' }).click()); eq(d.buf.slice(1, 4).toString(), 'PNG'); const pr = await probe(p, d.buf, 'image/png', [[1, 1], [100, 100], [199, 199], [100, 2]]); eq(pr.width, 200); eq(pr.height, 200);

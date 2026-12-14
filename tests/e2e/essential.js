@@ -1,4 +1,5 @@
 import { init, run, finish, eq, ok } from './harness.js';
+import { site } from '../../src/config/site.config.js';
 await init();
 const EMAIL = 'frazhaidarrajpoot@gmail.com';
 const PAGES = ['privacy-policy', 'about', 'contact', 'terms-of-use', 'disclaimer'];
@@ -32,7 +33,7 @@ await run('contact page: copy button, mailto subjects and message templates', ''
   const clip = await p.evaluate(() => navigator.clipboard.readText()).catch(() => null); if (clip !== null) eq(clip, EMAIL, 'clipboard holds the email');
   const hrefs = await p.locator('main a[href^="mailto:"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   for (const subj of ['General enquiry', 'Bug report', 'Tool suggestion', 'Feedback', 'Privacy enquiry']) {
-    const h = hrefs.find((x) => decodeURIComponent(x).includes(`subject=ToolHub: ${subj}`)); ok(h, `mailto for ${subj}`); ok(h.startsWith(`mailto:${EMAIL}?`), 'correct recipient');
+    const h = hrefs.find((x) => decodeURIComponent(x).includes(`subject=${site.name}: ${subj}`)); ok(h, `mailto for ${subj}`); ok(h.startsWith(`mailto:${EMAIL}?`), 'correct recipient');
     ok(/body=/.test(h) && /confidential|private/i.test(decodeURIComponent(h)), `${subj} template carries the confidentiality reminder`);
   }
   ok(decodeURIComponent(hrefs.find((x) => /Bug%20report/.test(x))).includes('Browser and version'), 'bug template asks for browser and version');

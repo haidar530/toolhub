@@ -1,6 +1,6 @@
 // Shared shell + helpers for image tools. Everything runs in the browser; files are never uploaded.
 import { compareView, fmtKind, dims } from './_compare.js';
-import { h, dropzone, statusBox, urlTracker, download, button, fmtBytes, pct, baseName, sniff } from '../ui.js';
+import { h, dropzone, statusBox, urlTracker, download, button, fmtBytes, pct, baseName, sniff, zipNames } from '../ui.js';
 
 export const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 export const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -112,7 +112,7 @@ export function imageTool(root, cfg) {
     it.origUrl ??= urls.make(it.file);
     const view = cfg.compare === false || !r.url ? (r.url ? h('img', { src: r.url, alt: `Result preview for ${it.file.name}`, class: 'thumb', style: { maxWidth: '100%', maxHeight: '320px', objectFit: 'contain' } }) : null)
       : compareView({ beforeUrl: it.origUrl, afterUrl: r.url, beforeInfo: orig, afterInfo: resInfo, alt: `of ${it.file.name}`, beforeSize: { w: it.width, h: it.height }, afterSize: { w: r.width || it.width, h: r.height || it.height }, slide: cfg.slide !== false });
-    const acts = h('div', { class: 'actions' }, button('Download', () => download(r.blob, r.name), 'btn-primary', { 'aria-label': `Download ${r.name}` }),
+    const acts = h('div', { class: 'actions' }, button('Download', () => download(r.blob, r.name, (() => { const d = items.filter((x) => x.result); return { index: d.indexOf(it) + 1, total: d.length }; })()), 'btn-primary', { 'aria-label': `Download ${r.name}` }),
       cfg.multiple ? button('Remove', () => removeItem(it), 'btn-secondary', { 'aria-label': `Remove ${it.file.name}` }) : button('Replace image', () => dz.zone.click(), 'btn-secondary'));
     it.row.className = 'file-row img-card card';
     it.row.replaceChildren(
@@ -122,8 +122,9 @@ export function imageTool(root, cfg) {
   }
 
   async function zipAll(done) {
-    const { zipSync } = await import('fflate'); const files = {}, seen = new Map();
-    for (const it of done) { let n = it.result.name; const k = seen.get(n) || 0; seen.set(n, k + 1); if (k) n = n.replace(/(\.[^.]+)$/, `-${k + 1}$1`); files[n] = new Uint8Array(await it.result.blob.arrayBuffer()); }
+    const { zipSync } = await import('fflate'); const files = {};
+    const names = zipNames(done.map((it) => it.result.name));
+    for (const [i, it] of done.entries()) files[names[i]] = new Uint8Array(await it.result.blob.arrayBuffer());
     download(new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }), `${cfg.zipName || 'images'}.zip`);
   }
 

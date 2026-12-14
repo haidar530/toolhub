@@ -36,4 +36,4 @@ axe-core (MPL-2.0, accessibility tests only, never shipped), esbuild 0.28.2 (MIT
 - Any CDN-hosted runtime: everything above is served from this site (CSP `default-src 'self'`).
 
 ## Fonts and images
-The site uses the system font stack; no web fonts are downloaded. Logo and brand images are generated from `site.config.js` and are placeholders for the temporary "ToolHub" name.
+The site uses the system font stack; no web fonts are downloaded. Logo and brand images are generated from `site.config.js` and are placeholders for the current "AllToolsHub" name.

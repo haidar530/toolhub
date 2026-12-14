@@ -3,7 +3,7 @@
 import { applySiteSettings, envSettings, normalizeDomain, validateSettings } from './site-settings.js';
 // "ToolHub" is a TEMPORARY development name; availability as a brand / trademark has NOT been checked.
 export const site = {
-  name: 'ToolHub',
+  name: 'AllToolsHub', // public brand since the rebrand from "ToolHub"; trademark and the alltoolshub.net domain are NOT checked/connected yet
   tagline: 'Free online tools for everyday tasks',
   description:
     'Free, fast and easy-to-use online tools for images, PDFs, text, calculations, design, SEO and more. No registration required.',

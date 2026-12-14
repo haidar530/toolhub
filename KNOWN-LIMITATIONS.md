@@ -21,7 +21,7 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - **Blur Tool**: a light blur is not a secure way to hide faces, plates or text; the same region (as a percentage) is applied to every image in a batch.
 - **Background Colour Changer**: colour-matching, not AI; gradients, shadows and busy backgrounds will not be separated cleanly.
 - **Barcode Generator**: EAN-13, EAN-8 and UPC-A output was decoded back by an independent test decoder; Code 128, Code 39, ITF-14 and Codabar rely on the JsBarcode library and the tool's input validation only.
-- **Invoice / Receipt generators**: the PDF supports Latin characters only; the tool does not give tax or legal advice.
+- **Invoice / Receipt generators**: non-Latin scripts are supported except Korean/Bengali (see "Unicode in Text to PDF, Invoice and Receipt generators"); the tool does not give tax or legal advice.
 - **Sign PDF**: places an image of a signature; it is **not** a cryptographic or legally certified digital signature.
 - **Passport Photo Resizer**: resizes and crops only; it does not check country rules (head size, background, etc.).
 - **Speech to Text / Text to Speech**: depend on the browser's built-in speech engines (Chrome/Edge best); availability and voices vary and speech recognition may send audio to the browser vendor's service.
@@ -29,19 +29,23 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - Large files (above roughly 100 megapixels, or very large PDFs) can exhaust browser memory; limits and error messages exist but low-memory devices may still struggle.
 
 ## Site / content
-- Brand "ToolHub" is **temporary**; trademark availability has not been checked.
+- The brand "AllToolsHub" (previously "ToolHub") is used on the current `pages.dev` address; trademark and `alltoolshub.net` domain availability have not been checked or connected.
 - Legal pages (Privacy, Terms, Disclaimer) are **drafts for owner/legal review**.
 - Blog: 15 articles in `content/blog/` are **drafts** (`draft:true`), noindexed and excluded from the sitemap; they have no invented author or date. Review for accuracy before publishing.
 - Contact page has no form (no backend); it shows the owner's email address as a mailto link (`contactEmail` in `site.config.js`).
 - Social sharing images exist per category only (not per tool); blog featured images are not supplied yet. See SEO-AUDIT.md for all remaining issues.
 - Ads are disabled; consent management is not implemented.
 
-## Unicode in Text to PDF / invoices (not implemented); done for Word to PDF
-- **Word to PDF now embeds fonts** (see public/fonts/README.md). Text to PDF and the invoice generator still use the built-in Western-only fonts; the same font stack could be reused for them but has not been wired up or tested there.
-- Original investigation notes (still true for those two tools):
-- **Why non-Latin text becomes "?"**: pdf-lib's built-in fonts (Helvetica etc.) only cover WinAnsi (Western European) characters.
-- **What it would take**: embed a TrueType font with pdf-lib, which also needs the MIT-licensed `@pdf-lib/fontkit` package (not currently a dependency). A free candidate is **DejaVu Sans** (Bitstream Vera licence: free to embed and redistribute, keep the licence notice; about 760 KB, lazy-loadable only on the PDF-writing tools). Checked on this machine: it covers Basic Latin, Greek and Hebrew letters, and (by its published coverage) Cyrillic and unshaped Arabic; it does **not** cover CJK, Devanagari or emoji, and Arabic/Indic text would need shaping that pdf-lib does not do. Inter (SIL OFL) covers Latin/Greek/Cyrillic only.
-- **Why it was not done here**: it needs a new runtime dependency and a bundled font file, which changes the zero-cost licence inventory (LICENSES.md) and download size; installing a new package was not permitted in this environment. Recommended next step if you want it: approve `@pdf-lib/fontkit` + DejaVu Sans (Latin/Greek/Cyrillic/Hebrew) and keep the "?" disclosure for CJK/Arabic/Indic.
+## Unicode in Text to PDF, Invoice and Receipt generators
+Latin text still uses the standard PDF fonts (smallest files, no font download). When the text contains other scripts, the tools download bundled open-licence fonts from the same site (see public/fonts/README.md), embed subsets in the PDF, shape complex scripts and apply the Unicode bidirectional algorithm (engine: `src/engines/pdf-processing/unicode-text.js`, shared font manager and bidi code with Word to PDF).
+- **Supported (tested with real PDFs)**: accented European Latin, Greek, Cyrillic, Arabic, Urdu, Persian (letters and both digit sets), Hebrew, Hindi/Devanagari (conjuncts and vowel signs), Thai, Simplified and common Traditional Chinese, Japanese kana, plus the symbols/emoticons that DejaVu Sans covers.
+- **Not supported (shown as “?” and listed in a warning)**: Korean (Hangul), Bengali and other Indic scripts besides Devanagari (Tamil, Telugu, Gujarati…), Ethiopic, Khmer, Burmese, Tibetan and similar scripts, colour emoji, rare CJK characters not in Noto Sans SC, and Japanese kanji that differ from the Simplified Chinese glyphs may look Chinese-style.
+- **Urdu** is drawn in the Naskh style of Noto Sans Arabic, not the traditional Nastaliq calligraphy. Arabic vowel marks (tashkeel) can sit slightly off their letters because pdf-lib cannot apply the font's mark-positioning (GPOS) offsets; dots on letters are kept in place by using precomposed letters.
+- **Bidirectional text** follows the Unicode Bidirectional Algorithm for a single paragraph per line (weak/neutral rules, numbers, mirrored brackets). Explicit embeddings, overrides and isolates (LRE/RLE/LRI/RLI…) are not applied. A paragraph's direction comes from its first strong letter; each right-to-left paragraph is right-aligned inside its box. Justification and kashida are not used.
+- **Copy/paste and search in the PDF**: text is selectable, but for Arabic/Urdu/Hindi the extracted characters can come out in a different order, with extra spaces or placeholder characters (the PDF stores shaped glyphs). The visual result is correct.
+- **No bold for Chinese/Japanese** (only a regular Noto Sans SC weight is bundled), and the Text to PDF font choice (Helvetica/Times/Courier) only changes Latin text; other scripts use Noto/DejaVu faces.
+- **File size/time**: PDFs that use non-Latin scripts are larger (embedded subsets; Chinese is the largest) and the first use downloads the needed font files (cached by the browser afterwards).
+- **Invoice layout**: right-to-left names, addresses, descriptions and notes are right-aligned in their columns; the column order of the table (Description, Qty, Price, Amount) is not mirrored. Currency symbols outside the fonts' coverage are replaced with “?”.
 
 ## Blog CMS and admin dashboard
 (Full task list: `docs/REMAINING-WORK.md`.)
@@ -59,7 +63,7 @@ Honest list of what the tools do **not** do, and what has not been verified.
 
 ## Website settings, rebranding and domain
 - Brand, logo, SEO defaults and social links are saved in the dashboard immediately but reach the static pages, tools and header/footer only after a rebuild (“Publish to all pages” or Retry deployment). Verified locally by building all pages with test settings (tests/unit/rebrand-build.test.js); **not yet verified on Cloudflare's real build servers or with a real deploy hook** (done during the preview setup).
-- The built-in sharing images (`public/images/og/*`, `pin-default.png`), apple-touch icon and PWA icons keep the old brand until replaced in the repository. A dashboard “default social sharing image” overrides the sharing images for social previews.
+- The built-in sharing images (`public/images/og/*`, `pin-default.png`), apple-touch icon and PWA icons were regenerated for AllToolsHub and keep that brand until replaced in the repository. A dashboard “default social sharing image” overrides the sharing images for social previews.
 - The owner/operator wording in the legal pages is text in `src/content/legal.js` (a draft for owner review), not a dashboard setting.
 - The domain is an environment variable (`SITE_DOMAIN` build, `SITE_URL` runtime), not a dashboard field, on purpose. Absolute links typed inside blog articles are not rewritten when the domain changes.
 - Redirecting the old `*.pages.dev` address needs a code change (Pages Function by host); canonical tags and sitemaps already consolidate search ranking on the new domain.

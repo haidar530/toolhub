@@ -27,6 +27,13 @@ await run('blur: visual region picker is hidden for whole image and drives the n
 
 import { pdfText, pageImages } from './pdfutil.js';
 import { saveDownload } from './harness.js';
+await run('invoice with Arabic, Urdu, Hindi and Chinese text', 'invoice-generator', async (p, { root }) => {
+  await root.getByLabel('Business name').fill('شركة النور'); await root.getByLabel('Name', { exact: true }).fill('Zoë 北京公司'); await root.getByPlaceholder('Description').first().fill('हिंदी सेवा — خدمات'); await root.getByLabel('Quantity').first().fill('2'); await root.getByLabel('Unit price').first().fill('25');
+  ok((await root.getByLabel('Business name').getAttribute('dir')) === 'auto', 'inputs use dir=auto');
+  const d = await saveDownload(p, () => root.getByRole('button', { name: 'Download PDF' }).click()); ok(d.buf.slice(0, 5).toString() === '%PDF-', 'pdf header'); const t = (await pdfText(d.buf)).replace(/[\s\u0000-\u001f]/g, '');
+  has(t, 'شركةالنور'); has(t, '北京公司'); has(t, 'Zoë'); has(t, '$50.00'); ok(!t.includes('?'), 'no question marks'); ok(!(await text(p)).includes('not covered'), 'no warning for supported scripts'); ok(d.buf.length > 5000, 'fonts embedded'); ok(await pageImages(d.buf, 1), 'renders');
+  await root.getByPlaceholder('Description').first().fill('한국어 item'); const d2 = await saveDownload(p, () => root.getByRole('button', { name: 'Download PDF' }).click()); ok(d2.buf.length > 1000, 'still produced'); has(await text(p), 'not covered by the bundled fonts'); has(await text(p), '한');
+});
 await run('invoice: live preview, fixed + percent discount, tax, shipping, logo and PDF agree', 'invoice-generator', async (p, { root }) => {
   await root.getByLabel('Business name').fill('Acme Ltd'); await root.getByPlaceholder('Description').first().fill('Widgets'); await root.getByLabel('Quantity').first().fill('3'); await root.getByLabel('Unit price').first().fill('19.99');
   await root.getByLabel('Discount (%)').fill('10'); await root.getByLabel('Discount (fixed amount)').fill('5'); await root.getByLabel('Tax rate (%)').fill('8'); await root.getByLabel('Shipping / fees').fill('4.5');
@@ -60,4 +67,4 @@ await run('typing test: custom text is used, typed back and scored; bad text is 
   await root.getByLabel('Type the text above here').click(); await root.getByLabel('Type the text above here').pressSequentially('Practice makes progress, "always". Keep going.'); await p.waitForFunction(() => document.querySelector('#tool-root').innerText.includes('Result:')); has(await text(p), '100.0% accuracy');
   await root.getByRole('button', { name: 'Restart' }).click(); await root.getByLabel('Type the text above here').pressSequentially('Prxctice'); has(await text(p), 'Accuracy');
 });
-await finish();
+await finish("qa.json");

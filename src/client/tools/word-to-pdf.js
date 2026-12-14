@@ -1,10 +1,6 @@
+import { loadFont } from '../fontLoader.js';
 import { h, button, download, dropzone, statusBox, fmtBytes, baseName } from '../ui.js';
 
-const loadFont = async (file) => {
-  const r = await fetch(`/fonts/${file}`);
-  if (!r.ok) throw new Error(`Font file ${file} could not be loaded.`);
-  return new Uint8Array(await r.arrayBuffer());
-};
 // GIF/BMP/WebP are not valid PDF image types: re-encode through a canvas (first frame of a GIF).
 const convertImage = async (bytes, mime) => {
   const bmp = await createImageBitmap(new Blob([bytes], { type: mime })), c = document.createElement('canvas');

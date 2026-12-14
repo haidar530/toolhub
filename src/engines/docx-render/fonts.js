@@ -37,7 +37,8 @@ export const isRtlCp = (cp) => (cp >= 0x590 && cp <= 0x8ff) || (cp >= 0xfb1d && 
 
 export class Face {
   constructor(file, pdfFont) {
-    this.file = file; this.pdfFont = pdfFont; this.fk = pdfFont.embedder.font; this.upm = this.fk.unitsPerEm || 1000; this.cache = new Map(); this.cov = new Map();
+    // pdf-lib drops GPOS mark offsets: Arabic faces use the precomposed dotted letters (no ccmp split into base + dot marks) so dots stay on their letters
+    this.file = file; this.pdfFont = pdfFont; this.fk = pdfFont.embedder.font; if (/Arabic/.test(file)) { const lay = this.fk.layout.bind(this.fk); this.fk.layout = (str, feats, ...rest) => lay(str, feats ?? { ccmp: false }, ...rest); } this.upm = this.fk.unitsPerEm || 1000; this.cache = new Map(); this.cov = new Map();
     // Word sizes lines from the hhea metrics (ascent + descent + lineGap): Arial 10pt → 11.5pt, Times New Roman 12pt → 13.8pt, Calibri 11pt → 13.4pt
     this.asc = this.fk.ascent / this.upm; this.desc = -this.fk.descent / this.upm; this.gap = (this.fk.lineGap || 0) / this.upm;
     if (!(this.asc > 0)) { this.asc = 0.9; this.desc = 0.25; this.gap = 0; }
