@@ -6,7 +6,7 @@ export const pw = require('playwright');
 export const dist = path.resolve(import.meta.dirname, '../../dist');
 export async function start(port = 4399) {
   const server = await serve(dist, port);
-  const browser = await pw.chromium.launch({ args: ['--no-sandbox'] });
+  const browser = await pw.chromium.launch({ args: ['--no-sandbox'], env: { ...process.env, LC_ALL: 'C.UTF-8', LANG: 'C.UTF-8' } });
   return { base: `http://localhost:${port}`, browser, async close() { await browser.close(); server.close(); } };
 }
 /** Opens a page and collects console errors, page errors and CSP violations. */

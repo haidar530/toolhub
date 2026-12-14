@@ -26,4 +26,4 @@ As a rough rule, a code should be about a tenth of the scanning distance in widt
 
 ## Privacy
 
-The ToolHub QR generator builds the code in your browser, so the text you encode is not sent to a server. Static codes never expire; if you may change the destination later, point the code at a redirect page you control.
+The AllToolsHub QR generator builds the code in your browser, so the text you encode is not sent to a server. Static codes never expire; if you may change the destination later, point the code at a redirect page you control.

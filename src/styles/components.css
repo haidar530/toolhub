@@ -305,3 +305,4 @@ table.data th,table.data td{border-bottom:1px solid var(--border);padding:.5rem 
 .pv-totals{margin:.75rem 0 0 auto;max-width:280px}.pv-tot{display:flex;justify-content:space-between;padding:.15rem 0}.pv-tot.b{font-weight:800;font-size:1.1rem;border-top:2px solid #111827;margin-top:.3rem;padding-top:.4rem}.pv-notes{margin-top:1rem}
 .colorpair-inline{display:inline-flex}
 .doc-preview .hint{color:#4b5563}
+.output-name{margin:0 0 1rem;padding:.85rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}.output-name input{max-width:34rem}.output-name .hint{display:block}.output-name-saved{color:var(--success);font-weight:600;min-height:1.2em}

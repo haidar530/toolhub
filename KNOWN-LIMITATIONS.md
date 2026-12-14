@@ -29,7 +29,7 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - Large files (above roughly 100 megapixels, or very large PDFs) can exhaust browser memory; limits and error messages exist but low-memory devices may still struggle.
 
 ## Site / content
-- Brand "ToolHub" is **temporary**; trademark availability has not been checked.
+- The brand "AllToolsHub" (previously "ToolHub") is used on the current `pages.dev` address; trademark and `alltoolshub.net` domain availability have not been checked or connected.
 - Legal pages (Privacy, Terms, Disclaimer) are **drafts for owner/legal review**.
 - Blog: 15 articles in `content/blog/` are **drafts** (`draft:true`), noindexed and excluded from the sitemap; they have no invented author or date. Review for accuracy before publishing.
 - Contact page has no form (no backend); it shows the owner's email address as a mailto link (`contactEmail` in `site.config.js`).
