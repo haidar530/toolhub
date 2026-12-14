@@ -44,6 +44,7 @@ Honest list of what the tools do **not** do, and what has not been verified.
 - **Why it was not done here**: it needs a new runtime dependency and a bundled font file, which changes the zero-cost licence inventory (LICENSES.md) and download size; installing a new package was not permitted in this environment. Recommended next step if you want it: approve `@pdf-lib/fontkit` + DejaVu Sans (Latin/Greek/Cyrillic/Hebrew) and keep the "?" disclosure for CJK/Arabic/Indic.
 
 ## Blog CMS and admin dashboard
+(Full task list: `docs/REMAINING-WORK.md`.)
 - **Not tested against real Cloudflare services.** The environment used to build it cannot reach Cloudflare. Tests run the real Function code against real SQL (SQLite via `node:sqlite`, which D1 is built on), an in-memory R2 stand-in and a fake Cloudflare Access issuer that signs real RSA JWTs. Behaviour on the real D1/R2/Access is unverified until you complete `ADMIN-SETUP.md` and try it.
 - **Manual setup is required** (D1 database, bindings, Access application, three variables). Until then `/blog/` shows the static empty state and `/admin/` refuses everyone.
 - **R2 needs a payment method** on the Cloudflare account. Without it, images are stored in D1 (max 1.5 MB each). Paid services are not enabled by this change.

@@ -21,9 +21,16 @@ Everything below is done in the **Cloudflare dashboard** and the **GitHub websit
 1. Cloudflare dashboard → **Storage & Databases → D1 SQL database → Create**. Name: `toolhub-cms`.
 2. Nothing else to do here. The tables are created later from the admin dashboard.
 
-## Step 3: Create image storage (R2, optional)
-1. **R2 Object Storage → Create bucket**, name `toolhub-media`. Cloudflare asks for a payment method to activate R2. Usage inside the free allowance costs nothing, but it is your decision whether to add a card.
-2. **No card? Skip this step.** The dashboard then stores images inside D1 (maximum 1.5 MB each). Connect R2 later and new uploads go to R2 automatically (existing images keep working).
+## Step 3: Create image storage (R2, optional: needs your approval first)
+**This is the only step that can involve a payment method. Skip it if you do not want to add one.** Nothing in this project switches R2 on by itself, and without it the CMS stores images inside D1 (JPEG, PNG, WebP, GIF or AVIF, 1.5 MB maximum each). For a normal blog with compressed featured images this is enough.
+
+If you decide to use R2:
+1. Cloudflare dashboard → **Storage & Databases → R2 Object Storage**. On first use Cloudflare asks you to activate R2 and add a payment method. Read the pricing shown there. Usage inside the free allowance (about 10 GB storage and a monthly number of operations; verify current numbers on the Cloudflare pricing page) is not charged.
+2. **Create bucket** → name exactly `toolhub-media` → location Automatic → standard storage class → Create.
+3. Leave the bucket **private** (do not enable the public `r2.dev` address or a public custom domain). Images are served through the site's own `/media/...` address, which the Function reads from the bucket.
+4. Bind it in Step 4 as `MEDIA`.
+5. Optional safety net: in the Cloudflare **Billing** area you can set a usage notification so you are warned before anything is charged.
+Images already stored in D1 keep working after you add R2; new uploads then go to R2.
 
 ## Step 4: Connect them to the Pages project
 Pages project → **Settings → Bindings → Add** (for **Production**):
@@ -64,6 +71,14 @@ If any of `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` or `ADMIN_EMAILS` is missing, `/adm
 2. On the dashboard press **Set up database** (once; safe to press again).
 3. Add an author (**Authors & categories**) and a category, then **New article**.
 4. Submit `https://your-site/sitemap-blog.xml` in Google Search Console next to the main `sitemap.xml`.
+
+## Where the other guides are
+| Topic | File |
+|---|---|
+| Daily writing and publishing (no Claude Code, no GitHub) | `docs/PUBLISHING-WORKFLOW.md` |
+| Connecting an external SEO/writing platform (Muse AI or similar) | `docs/MUSE-AI-INTEGRATION.md` and `docs/CMS-API.md` |
+| Moving to a custom domain and updating every SEO setting | `DOMAIN-MIGRATION.md` |
+| Everything still open, known limits and required configuration | `docs/REMAINING-WORK.md` and `KNOWN-LIMITATIONS.md` |
 
 ## Writing and publishing
 * **Save draft** keeps it private. **Preview** opens the real page layout in a new tab (admins only, noindex).

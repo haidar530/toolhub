@@ -1,5 +1,7 @@
 # Blog guide: adding, editing and publishing articles
 
+> **Update:** the main way to publish is now the admin dashboard (`ADMIN-SETUP.md`, `docs/PUBLISHING-WORKFLOW.md`) and needs no GitHub or Claude Code. The file-based method below still works but is only for developers.
+
 Articles are plain text files in `content/blog/`. One file = one article. You never edit HTML.
 
 **Important:** all 15 existing articles are drafts (`draft: true`). Drafts are never built into the live site, never appear in the sitemap and the Blog link is hidden in the menu until at least one article is published. Do not publish anything until you have read and approved it.
