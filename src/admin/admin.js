@@ -15,15 +15,54 @@ async function loadSession() {
 async function signOut(everywhere) {
   try { await fetch('/api/auth/' + (everywhere ? 'logout-all' : 'logout'), { method: 'POST', headers: { 'X-Requested-With': 'toolhub-admin', 'X-CSRF-Token': csrfToken }, credentials: 'same-origin' }); } finally { location.replace('/admin-login/'); }
 }
-async function api(path, { method = 'GET', body, form } = {}) {
+// ---- network layer: every request is same-origin (relative URL) and never follows a redirect silently, so failures can be explained safely.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const HTTP_TEXT = { 400: 'The request was not understood by the server.', 401: 'Your sign-in has expired. Please sign in again.', 403: 'The server refused this request (for example an expired page or a missing permission). Reload the page and try again; if it keeps happening, sign out and in again.', 404: 'This item or service was not found.', 405: 'This action is not allowed by the server.', 409: 'This conflicts with the current state of the website.', 413: 'The file or request is too large.', 415: 'This file type is not supported.', 422: 'Some values are not valid.', 429: 'Too many requests. Please wait a minute and try again.' };
+function networkError(err, { method, aborted }) {
+  const host = location.host; let text;
+  if (aborted) text = 'The server did not answer in time. Check your connection and try again.';
+  else if (navigator.onLine === false) text = 'You appear to be offline. Reconnect to the internet and try again.';
+  else text = `The request to ${host} could not be completed (no response from the server). Usually this is a connection interruption, a browser extension or firewall blocking the request, or a Cloudflare rule blocking or redirecting /api/ requests. ${method === 'GET' ? '' : 'Nothing was changed. '}Reload the page and try again; if it continues, see “Troubleshooting” in ADMIN-SETUP.md.`;
+  const e = new Error(text); e.network = true; e.status = 0; e.cause = err; return e;
+}
+async function api(path, { method = 'GET', body, form, timeout } = {}) {
   const headers = { 'X-Requested-With': 'toolhub-admin' }; if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await fetch('/api/admin' + path, { method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
+  const init = () => ({ method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined), credentials: 'same-origin', redirect: 'manual', cache: 'no-store' });
+  const attempts = method === 'GET' || method === 'PUT' ? 2 : 1; // reading and saving the same values twice is safe; uploads and publishing are never repeated
+  let res;
+  for (let n = 1; ; n++) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeout || (form ? 120000 : 45000));
+    try { res = await fetch('/api/admin' + path, { ...init(), signal: ctl.signal }); break; }
+    catch (err) { if (n >= attempts || ctl.signal.aborted) throw networkError(err, { method, aborted: ctl.signal.aborted }); await wait(700); }
+    finally { clearTimeout(timer); }
+  }
+  if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
+    if (state.mode === 'password' && res.status === 303) { toLogin(); }
+    const e = new Error(`The server redirected this request instead of answering it. The admin area and its API must be opened on the same web address (${location.origin}); a Cloudflare redirect rule for /api/ or for another domain (for example the old pages.dev address) breaks saving. Open the admin on your primary domain and try again.`); e.status = 0; e.redirect = true; throw e;
+  }
   const ct = res.headers.get('Content-Type') || '';
-  const data = ct.includes('json') ? await res.json() : await res.text();
+  let data; try { data = ct.includes('json') ? await res.json() : await res.text(); } catch { data = null; }
   if (res.status === 401 && state.mode === 'password') toLogin();
-  if (!res.ok) { const e = new Error(data?.error || `Request failed (${res.status})`); e.details = data?.details; e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error((data && typeof data === 'object' && data.error) || HTTP_TEXT[res.status] || (res.status >= 500 ? `The server had a problem (HTTP ${res.status}). Try again in a moment.` : `Request failed (HTTP ${res.status}).`)); e.details = data && typeof data === 'object' ? data.details : undefined; e.status = res.status; throw e; }
   return data;
+}
+// ---- image uploads: one implementation for the Media section and for the Website settings image fields
+const IMG_TYPES = { 'image/png': 'PNG', 'image/jpeg': 'JPG', 'image/webp': 'WebP', 'image/gif': 'GIF', 'image/avif': 'AVIF' };
+async function imageLimit() { try { state.status = state.status || await api('/status'); } catch { /* use the safe default */ } return state.status?.storage === 'r2' ? 5 * 1024 * 1024 : 1_500_000; }
+const fmtBytes = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+/** Checks a chosen file; returns '' when it is acceptable, otherwise a message that says what to change. */
+async function checkImageFile(file, allowed = Object.keys(IMG_TYPES)) {
+  if (!file) return 'Choose an image file first.';
+  if (!allowed.includes(file.type)) return `Unsupported image type${file.type ? ` (${file.type})` : ''}. Use ${allowed.map((t) => IMG_TYPES[t]).join(', ')}. SVG files cannot be uploaded (you can still paste a path to an SVG you added to the website files).`;
+  if (!file.size) return 'This file is empty.';
+  const max = await imageLimit(); if (file.size > max) return `This image is ${fmtBytes(file.size)}; the maximum is ${fmtBytes(max)}. Make it smaller (for example with the Image Compressor tool) and try again.`;
+  return '';
+}
+async function uploadImage(file, alt, allowed) {
+  const problem = await checkImageFile(file, allowed); if (problem) { const e = new Error(problem); e.validation = true; throw e; }
+  const fd = new FormData(); fd.append('file', file); fd.append('alt', alt || '');
+  return api('/media', { method: 'POST', form: fd });
 }
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '–');
 const toLocalInput = (iso) => { if (!iso) return ''; const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -169,7 +208,7 @@ async function viewEditor(idStr) {
         a.id ? h('p', {}, h('a', { href: `/api/admin/articles/${a.id}/preview`, target: '_blank', rel: 'noopener' }, 'Preview in a new tab'), ' · ', h('a', { href: `/api/admin/articles/${a.id}/export?format=md`, download: '' }, 'Export Markdown')) : h('p', { class: 'muted' }, 'Save the article to enable preview.'), a.id ? del : null),
       h('div', { class: 'card adm-panel' }, h('h2', {}, 'Featured image'), img, field('Image alt text (describe the image)', alt)),
       h('div', { class: 'card adm-panel' }, h('h2', {}, 'Organise'), field('Category', select('category_id', state.cats, 'No category')), field('Author', select('author_id', state.authors, 'No author (shows the site name)')), field('Tags', tags)),
-      h('div', { class: 'card adm-panel' }, h('h2', {}, 'Related tools'), h('p', { class: 'muted' }, 'Shown as “Try the tools” cards under the article (internal links).'), toolFilter, toolScroll))));
+      h('div', { class: 'card adm-panel' }, h('h2', {}, 'Related tools'), h('p', { class: 'muted' }, 'Shown as “Related tools” cards (icon, name, description and a Use Tool button) under the article.'), toolFilter, toolScroll))));
   sync(); refresh();
 }
 function importIntoEditor(apply) {
@@ -199,7 +238,7 @@ async function mediaGrid(holder, onPick) {
         return fig; }) : [h('p', { class: 'muted' }, 'No images yet. Upload one above.')]));
     } catch (x) { out.replaceChildren(msg('err', x.message)); }
   }
-  const up = h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: async () => { if (!file.files[0]) { out.replaceChildren(msg('warn', 'Choose an image file first.')); return; } setBusy(up, true); const fd = new FormData(); fd.append('file', file.files[0]); fd.append('alt', altIn.value); try { await api('/media', { method: 'POST', form: fd }); file.value = ''; altIn.value = ''; out.replaceChildren(msg('ok', 'Uploaded.')); await load(); } catch (x) { out.replaceChildren(msg('err', x.message)); } setBusy(up, false); } }, 'Upload');
+  const up = h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: async () => { setBusy(up, true); out.replaceChildren(msg('warn', 'Uploading…')); try { await uploadImage(file.files[0], altIn.value); file.value = ''; altIn.value = ''; out.replaceChildren(msg('ok', 'Uploaded.')); await load(); } catch (x) { out.replaceChildren(msg('err', x.message)); } setBusy(up, false); } }, 'Upload');
   q.addEventListener('input', () => { clearTimeout(q._t); q._t = setTimeout(load, 250); });
   holder.replaceChildren(h('div', { class: 'adm-filters' }, file, altIn, up), h('p', { class: 'muted' }, 'JPEG, PNG, WebP, GIF or AVIF, up to 5 MB with R2 (1.5 MB without). SVG is not accepted.'), out, q, grid); load();
 }
@@ -250,24 +289,36 @@ async function viewWebsite() {
   const seoTitle = inp(S.seoTitle, 'Used as the home page title and as the fallback title', { maxlength: 90 }), meta = h('textarea', { rows: 3, maxlength: 200, placeholder: D.description }, S.metaDescription || '');
   const counter = (el, max) => { const c = h('span', { class: 'hint' }); const up = () => { c.textContent = `${el.value.length}/${max}`; }; el.addEventListener('input', up); up(); return c; };
   const imageField = (key, label, hint) => {
-    const path = inp(S[key], D[key === 'ogImage' ? 'defaultOgImage' : key], { 'aria-label': `${label} (path or https address)` }), file = h('input', { type: 'file', accept: key === 'ogImage' ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,image/gif', 'aria-label': `Upload ${label.toLowerCase()}` }), out = h('div', {});
-    const prev = h('img', { alt: '', class: 'adm-preview', style: { maxHeight: '64px', maxWidth: '240px', display: 'none' } }); const show = () => { const v = path.value.trim() || ''; if (v.startsWith('/')) { prev.src = v; prev.style.display = ''; } else prev.style.display = 'none'; }; path.addEventListener('input', show); show();
-    const up = btn('Upload image', async () => { if (!file.files[0]) { out.replaceChildren(msg('warn', 'Choose an image file first.')); return; } setBusy(up, true); const fd = new FormData(); fd.append('file', file.files[0]); fd.append('alt', label); try { const r = await api('/media', { method: 'POST', form: fd }); path.value = r.url; show(); file.value = ''; out.replaceChildren(msg('ok', 'Uploaded. Press “Save settings” to use it.')); } catch (x) { out.replaceChildren(msg('err', x.message)); } setBusy(up, false); });
+    const types = key === 'ogImage' ? ['image/png', 'image/jpeg', 'image/webp'] : key === 'favicon' ? ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] : Object.keys(IMG_TYPES);
+    const path = inp(S[key], D[key === 'ogImage' ? 'defaultOgImage' : key], { 'aria-label': `${label} (path or https address)` }), file = h('input', { type: 'file', accept: types.join(','), 'aria-label': `Upload ${label.toLowerCase()}` }), out = h('div', { 'aria-live': 'polite' });
+    const prev = h('img', { alt: `${label} preview`, class: 'adm-preview', style: { maxHeight: '72px', maxWidth: '260px', display: 'none', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', padding: '4px', objectFit: 'contain' } });
+    const show = () => { const v = path.value.trim() || ''; if (v.startsWith('/') || /^https:\/\//i.test(v)) { prev.src = v; prev.style.display = ''; } else prev.style.display = 'none'; };
+    prev.addEventListener('error', () => { if (prev.style.display !== 'none' && !prev.src.startsWith('blob:')) out.replaceChildren(msg('warn', 'The preview could not be loaded from this address. Check the path.')); });
+    path.addEventListener('input', show); show();
+    file.addEventListener('change', async () => { const f = file.files[0]; if (!f) return; const problem = await checkImageFile(f, types); if (problem) { out.replaceChildren(msg('err', problem)); file.value = ''; return; } prev.src = URL.createObjectURL(f); prev.style.display = ''; out.replaceChildren(msg('ok', `${f.name} (${fmtBytes(f.size)}) is ready. Press “Upload image”.`)); });
+    const up = btn('Upload image', async () => {
+      setBusy(up, true); out.replaceChildren(msg('warn', 'Uploading…'));
+      try { const r = await uploadImage(file.files[0], label, types); path.value = r.url; show(); file.value = ''; out.replaceChildren(msg('ok', `Uploaded. The address ${r.url} was filled in above. Press “Save settings” to use it, then “Publish to all pages”.`)); }
+      catch (x) { out.replaceChildren(msg('err', x.message)); }
+      setBusy(up, false);
+    });
     return { key, path, el: h('div', { class: 'field' }, h('label', {}, label, path), h('span', { class: 'hint' }, hint), h('div', { class: 'adm-actions' }, file, up), prev, out) };
   };
-  const logo = imageField('logo', 'Logo', 'Shown in the header, footer and structured data. Square images work best (shown at 34 × 34 px). Upload PNG, JPG, WebP or GIF, or paste a path/https address (SVG addresses are allowed).');
+  const logo = imageField('logo', 'Logo', 'Shown in the header, footer and structured data. A wide transparent PNG works best (shown about 40 px high; a very small icon is used on narrow phones only for the built-in logo). Upload PNG, JPG, WebP, GIF or AVIF, or paste a path/https address (SVG addresses are allowed).');
+  const hasName = h('input', { type: 'checkbox', checked: !!S.logoHasName, 'aria-label': 'My logo already includes the name' });
+  const hasNameField = h('div', { class: 'field' }, h('label', { style: { display: 'flex', gap: '.5rem', alignItems: 'center' } }, hasName, 'My logo already includes the name'), h('span', { class: 'hint' }, 'Tick this for a wide logo that includes the name, so the name is not repeated as text beside it. Leave it empty for an icon-only logo. The built-in ToolHubs24 logo already includes its name.'));
   const fav = imageField('favicon', 'Favicon', 'The small browser-tab icon. A square PNG (at least 48 × 48 px) works everywhere.');
   const og = imageField('ogImage', 'Default social sharing image', 'Used when a page has no image of its own. 1200 × 630 px PNG/JPG/WebP. When set, it also replaces the built-in category sharing images (which show the old brand).');
   const soc = Object.fromEntries(SOCIALS.map(([k]) => [k, inp(social[k], 'https://')]));
   const out = h('div', { 'aria-live': 'polite' }), statusBox = h('div', {});
-  const collect = () => { const o = {}; for (const [k, el] of [['brandName', brand], ['tagline', tagline], ['contactEmail', email], ['seoTitle', seoTitle], ['metaDescription', meta]]) if (el.value.trim()) o[k] = el.value.trim(); for (const f of [logo, fav, og]) if (f.path.value.trim()) o[f.key] = f.path.value.trim(); const s = {}; for (const [k, el] of Object.entries(soc)) if (el.value.trim()) s[k] = el.value.trim(); if (Object.keys(s).length) o.social = s; return o; };
+  const collect = () => { const o = {}; for (const [k, el] of [['brandName', brand], ['tagline', tagline], ['contactEmail', email], ['seoTitle', seoTitle], ['metaDescription', meta]]) if (el.value.trim()) o[k] = el.value.trim(); for (const f of [logo, fav, og]) if (f.path.value.trim()) o[f.key] = f.path.value.trim(); if (logo.path.value.trim() && hasName.checked) o.logoHasName = true; const s = {}; for (const [k, el] of Object.entries(soc)) if (el.value.trim()) s[k] = el.value.trim(); if (Object.keys(s).length) o.social = s; return o; };
   const renderStatus = (st2) => {
     const pub = st2.published, dom = st2.domain;
     statusBox.replaceChildren(
       h('div', { class: 'card adm-panel' }, h('h3', {}, 'Publishing status'),
         pub.upToDate ? msg('ok', `The live website uses these settings${pub.builtAt ? ` (built ${fmt(pub.builtAt)})` : ''}.`) : msg('warn', 'Saved settings are not on the live pages yet. Static pages, the header/footer, the tool pages and the sitemap are rebuilt when you publish.'),
         h('p', { class: 'hint' }, 'The blog list and articles read their text from the database, but the header, footer, title format and sharing images come from the last build, so publish after saving.'),
-        h('div', { class: 'adm-actions' }, btn('Publish to all pages', async (e) => { setBusy(e.target, true); try { const r = await api('/settings/publish', { method: 'POST', body: {} }); statusBox.prepend(msg('ok', r.message)); } catch (x) { statusBox.prepend(msg('err', x.message)); } setBusy(e.target, false); }, 'btn-primary', st2.canPublish ? {} : { disabled: true, title: 'Add the DEPLOY_HOOK_URL secret first' })),
+        h('div', { class: 'adm-actions' }, btn('Publish to all pages', async (e) => { setBusy(e.target, true); const note = msg('warn', 'Starting the build…'); statusBox.prepend(note); try { const r = await api('/settings/publish', { method: 'POST', body: {} }); note.remove(); statusBox.prepend(msg('ok', r.message)); } catch (x) { note.remove(); statusBox.prepend(msg('err', x.message)); } setBusy(e.target, false); }, 'btn-primary', st2.canPublish ? {} : { disabled: true, title: 'Add the DEPLOY_HOOK_URL secret first' })),
         st2.canPublish ? null : h('p', { class: 'hint' }, 'Publishing from this button needs a Cloudflare Pages deploy hook saved as the DEPLOY_HOOK_URL secret (free, see WEBSITE-SETTINGS.md). Until then use Cloudflare → Workers & Pages → your project → Deployments → “Retry deployment”.')),
       h('div', { class: 'card adm-panel' }, h('h3', {}, 'Primary domain (set in Cloudflare, not here)'),
         h('ul', {}, h('li', {}, `Domain used for canonical URLs, sitemaps and structured data: ${dom.runtime}`), h('li', {}, `Domain the static pages were built for: ${dom.built || 'unknown'}`), h('li', {}, `Source: ${dom.variable}`), h('li', {}, `Build reads these settings from: ${st2.settingsUrl}`)),
@@ -275,10 +326,10 @@ async function viewWebsite() {
       ...(st2.warnings || []).map((w) => msg('warn', w)));
   };
   renderStatus(st);
-  const save = btn('Save settings', async () => { setBusy(save, true); out.replaceChildren(); try { const r = await api('/settings', { method: 'PUT', body: { settings: collect() } }); out.replaceChildren(msg('ok', 'Settings saved. Press “Publish to all pages” to put them on the live pages.')); renderStatus(r); } catch (x) { out.replaceChildren(msg('err', x.message, (x.details || []).map((d) => d.message))); } setBusy(save, false); }, 'btn-primary');
+  const save = btn('Save settings', async () => { setBusy(save, true); out.replaceChildren(msg('warn', 'Saving…')); try { const r = await api('/settings', { method: 'PUT', body: { settings: collect() } }); out.replaceChildren(msg('ok', 'Settings saved. Press “Publish to all pages” to put them on the live pages.')); renderStatus(r); } catch (x) { out.replaceChildren(msg('err', x.message, (x.details || []).map((d) => d.message))); } setBusy(save, false); }, 'btn-primary');
   const reset = btn('Reset to built-in defaults', async () => { if (!confirm('Remove all saved website settings and go back to the built-in defaults? Nothing changes on the live pages until you publish.')) return; try { const r = await api('/settings', { method: 'PUT', body: { settings: {} } }); await viewWebsite(); root.append(msg('ok', 'Settings reset to the built-in defaults.')); } catch (x) { out.replaceChildren(msg('err', x.message)); } });
   shell('website', h('h2', {}, 'Website settings'), h('p', { class: 'hint' }, 'Rebrand the whole site without changing any code. Leave a field empty to use the built-in default shown in grey. Last saved: ' + (st.updated_at ? `${fmt(st.updated_at)} by ${st.updated_by || 'unknown'}` : 'never') + '.'), statusBox,
-    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Brand'), field('Brand name', brand), field('Tagline', tagline, 'Shown in the browser title of pages that have no title of their own.'), field('Contact email', email, 'Shown in the footer, legal pages and structured data. Visible to everyone.'), logo.el, fav.el),
+    h('div', { class: 'card adm-panel' }, h('h3', {}, 'Brand'), field('Brand name', brand), field('Tagline', tagline, 'Shown in the browser title of pages that have no title of their own.'), field('Contact email', email, 'Shown in the footer, legal pages and structured data. Visible to everyone.'), logo.el, hasNameField, fav.el),
     h('div', { class: 'card adm-panel' }, h('h3', {}, 'Default SEO'), field('Default SEO title', seoTitle, 'Home page title and fallback title. Aim for under 60 characters.'), h('div', { class: 'field' }, h('label', {}, 'Default meta description', meta), counter(meta, 200), h('span', { class: 'hint' }, 'Used on the home page and wherever a page has none. Aim for 70–160 characters.')), og.el),
     h('div', { class: 'card adm-panel' }, h('h3', {}, 'Social media links'), h('p', { class: 'hint' }, 'Only profiles you fill in appear in the footer and in the structured data (sameAs). Use full https:// addresses.'), ...SOCIALS.map(([k, l]) => field(l, soc[k]))),
     h('div', { class: 'adm-actions' }, save, reset), out);

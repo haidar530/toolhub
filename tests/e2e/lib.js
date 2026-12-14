@@ -15,7 +15,7 @@ export async function open(browser, url, opts = {}) {
   const page = await context.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  page.on('requestfailed', (r) => { if (!/favicon/.test(r.url())) errors.push('requestfailed: ' + r.url()); });
+  page.on('requestfailed', (r) => { if (/favicon/.test(r.url())) return; if (r.resourceType() === 'image' && /ERR_ABORTED/.test(r.failure()?.errorText || '')) return; /* an image still loading when the test navigates away is cancelled by the browser: not an error */ errors.push('requestfailed: ' + r.url()); });
   if (opts.init) await opts.init(page);
   await page.goto(url, { waitUntil: 'load' });
   return { page, context, errors };

@@ -12,9 +12,10 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const out = path.resolve(import.meta.dirname, '../public/images/og');
 fs.mkdirSync(out, { recursive: true });
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const logoUri = 'data:image/png;base64,' + fs.readFileSync(path.resolve(import.meta.dirname, '../public/images/brand/toolhubs24-logo-600.png')).toString('base64');
 const mark = '<svg viewBox="0 0 64 64" width="56" height="56"><rect width="64" height="64" rx="14" fill="#2563EB"/><path d="M18 22h28M18 32h28M18 42h18" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/></svg>';
 const css = `*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#0f172a;background:linear-gradient(135deg,#eff6ff,#dbeafe);position:relative;overflow:hidden}
-.brand{position:absolute;left:80px;top:60px;display:flex;align-items:center;gap:16px;font-size:36px;font-weight:800}
+.brand{position:absolute;left:80px;top:34px;display:flex;align-items:center;gap:16px;font-size:36px;font-weight:800}
 .circle{position:absolute;right:-140px;top:-120px;width:620px;height:620px;border-radius:50%;background:#bfdbfe;opacity:.55}
 .circle2{position:absolute;right:120px;bottom:-200px;width:420px;height:420px;border-radius:50%;background:#93c5fd;opacity:.35}
 .tile{position:absolute;right:110px;top:150px;width:300px;height:300px;border-radius:64px;background:#fff;box-shadow:0 30px 70px rgba(30,64,175,.25);display:grid;place-items:center;color:#2563eb}
@@ -31,7 +32,7 @@ for (const c of categories) {
   if (!list.length) continue;
   const names = list.slice(0, 3).map((t) => t.name.length > 22 ? t.name.replace(/ (Converter|Generator|Calculator)$/, '') : t.name);
   const html = `<style>${css}</style><body><div class="circle"></div><div class="circle2"></div>
-<div class="brand">${mark}<span>${esc(site.name)}</span></div>
+<div class="brand"><img src="${logoUri}" alt="" style="height:78px;width:auto"></div>
 <div class="copy"><h1>${esc(c.name)}</h1><div class="sub">${esc(c.short)}</div></div>
 <div class="tile">${icon(c.icon)}</div>
 <div class="pills">${names.map((n) => `<span class="pill">${esc(n)}</span>`).join('')}</div>

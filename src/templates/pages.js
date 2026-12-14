@@ -59,7 +59,7 @@ ${art.length ? `<section class="section" style="padding-top:0"><div class="conta
 <section class="section" style="padding-top:0"><div class="container prose"><h2>Frequently asked questions</h2>${faqHtml(faqs)}</div></section>`;
   const ld = [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: abs('/'), description: site.description, potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: abs('/tools/?q={search_term_string}') }, 'query-input': 'required name=search_term_string' } },
-    { '@context': 'https://schema.org', '@type': 'Organization', name: site.name, url: abs('/'), logo: abs(site.logo), email: site.contactEmail, ...(Object.values(site.social).some(Boolean) ? { sameAs: Object.values(site.social).filter(Boolean) } : {}) },
+    { '@context': 'https://schema.org', '@type': 'Organization', name: site.name, url: abs('/'), logo: abs(site.schemaLogo || site.logo), email: site.contactEmail, ...(Object.values(site.social).some(Boolean) ? { sameAs: Object.values(site.social).filter(Boolean) } : {}) },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ];
   return page({ title: site.homeTitle || `${site.name} – Free Online Tools for Images, PDFs, Text and More`, description: site.description, path: '/', body, assets, current: '/', ld });

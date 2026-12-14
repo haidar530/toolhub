@@ -4,6 +4,12 @@
 .brand{display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:1.25rem;color:var(--text);text-decoration:none;letter-spacing:-.02em}
 .brand img{width:34px;height:34px;display:block}
 .brand:hover{color:var(--text)}
+.brand .brand-logo{width:auto;height:48px;max-width:100%;object-fit:contain}
+.brand-logo-only{gap:0}
+[data-theme="dark"] .brand-logo-only{background:#fff;border-radius:10px;padding:3px 8px}
+footer .brand .brand-logo{height:56px}
+@media (max-width:640px){.brand .brand-logo{height:42px}footer .brand .brand-logo{height:50px}}
+@media (max-width:380px){.brand .brand-logo,footer .brand .brand-logo{width:44px;height:44px}}
 .nav{display:flex;align-items:center;gap:.25rem;margin-left:1.5rem}
 .nav a,.nav button.nav-btn{display:inline-flex;align-items:center;gap:.35rem;padding:.55rem .8rem;border-radius:10px;color:var(--text);text-decoration:none;font-weight:550;font:inherit;font-weight:550;background:none;border:0;cursor:pointer}
 .nav a:hover,.nav button.nav-btn:hover,.nav a[aria-current="page"]{background:var(--surface);color:var(--primary)}
@@ -65,6 +71,8 @@
 .tool-card-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .tag{font-size:.75rem;font-weight:650;color:var(--muted-strong);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:.1rem .6rem}
 .tool-card p{flex:1}
+.tool-card-btn{align-self:flex-start;margin-top:.45rem;pointer-events:none}
+.related-tools .tool-card:hover .tool-card-btn{background:var(--primary-strong)}
 .tool-card-cta{display:inline-flex;align-items:center;gap:.3rem;font-size:.88rem;font-weight:650;color:var(--primary);margin-top:.35rem}
 .tool-card-cta .icon{width:1rem;height:1rem;transition:transform var(--t)}
 .tool-card:hover .tool-card-cta .icon{transform:translateX(3px)}
@@ -75,7 +83,8 @@
 .article-card .thumb{aspect-ratio:16/9;background:linear-gradient(135deg,var(--primary),var(--primary-strong));display:grid;place-items:center;color:#fff}
 .article-card .thumb .icon{width:2.4rem;height:2.4rem}
 .article-card .thumb.has-img{background:var(--surface)}
-.article-card .thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.article-card .thumb{overflow:hidden}
+.article-card .thumb img{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;object-position:center} /* whole image visible, no cropping or stretching; the neutral background shows in the letterbox */
 .article-card .meta{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;font-size:.85rem}
 .article-card p{color:var(--muted);font-size:.93rem;margin:0 0 .6rem}
 .blog-feature{margin:1.25rem 0 2rem}

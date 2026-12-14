@@ -31,8 +31,8 @@ Do this after the first deployment that contains this feature and after *Set up 
 
    | Name | Value | Type | Used by |
    |---|---|---|---|
-   | `SITE_DOMAIN` | `https://toolhub-5a1.pages.dev` today; your new domain later | Text | build |
-   | `SITE_URL` | the same value | Text | runtime (blog, sitemap, API) |
+   | `SITE_DOMAIN` | `https://toolhubs24.com` (the built-in default; set it only to override) | Text | build |
+   | `SITE_URL` | `https://toolhubs24.com` | Text | runtime (blog, sitemap, API) |
    | `SETTINGS_URL` | `https://toolhub-5a1.pages.dev/api/site-settings` | Text | build |
    | `DEPLOY_HOOK_URL` | the hook URL from step 2 | **Secret** | the *Publish* button |
 

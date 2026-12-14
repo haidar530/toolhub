@@ -147,6 +147,8 @@ Everything below is restricted to signed-in administrators (the same sign-in as 
 | “Too many sign-in attempts” | Wait 15 minutes. |
 | Dashboard says the database is not connected | The `DB` binding is missing for **Production**, or you did not redeploy. |
 | “database tables do not exist yet” | Press **Set up database** on the dashboard. |
+| Saving or uploading says “The request to … could not be completed” (this replaced the old browser message “Failed to fetch”) | The browser got no answer from `/api/admin/…` on the address you are using. Check, in this order: (1) you opened the admin on the primary domain (`https://toolhubs24.com/admin/`), not an old bookmark such as the `pages.dev` address; (2) **Cloudflare → your domain → Rules → Redirect Rules** has no rule that redirects `/api/*` (or the whole `pages.dev` host) to another address: the admin and its API must answer on the same host; (3) **Security → WAF / Bot Fight Mode / rate-limiting rules** are not blocking `/api/admin/*` (Security → Events shows what was blocked); (4) disable browser extensions or a VPN/firewall for the site and retry. Nothing is changed when a save fails. |
+| The message says “The server redirected this request” | A redirect rule or the wrong host: see the previous row. A redirect to another domain cannot carry your sign-in cookie. |
 | Image upload says “Unsupported image” | Only JPEG, PNG, WebP, GIF and AVIF are accepted. SVG is blocked on purpose. |
 
 ## Exact names used in this guide
