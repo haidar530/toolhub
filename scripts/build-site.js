@@ -106,7 +106,7 @@ write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 write('robots.txt', `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /admin-login/\nDisallow: /auth-setup/\nDisallow: /api/\n\nSitemap: ${abs('/sitemap.xml')}\nSitemap: ${abs('/sitemap-blog.xml')}\n`);
 if (adsActive() && ads.adsTxt) write('ads.txt', ads.adsTxt + '\n');
 const hash = crypto.createHash('sha256').update(themeBootScript).digest('base64');
-const csp = [`default-src 'self'`, `script-src 'self' 'sha256-${hash}' 'wasm-unsafe-eval'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `media-src 'self' blob: data:`, `font-src 'self'`, `connect-src 'self' blob: data:`, `worker-src 'self' blob:`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');
+const csp = [`default-src 'self'`, `script-src 'self' 'sha256-${hash}' 'sha256-bdsnzbiUt1HcF3vaEoeMkY0eIHiAmdc2PSPeGMkaZJg=' 'wasm-unsafe-eval' https://www.googletagmanager.com`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com`, `media-src 'self' blob: data:`, `font-src 'self'`, `connect-src 'self' blob: data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com`, `worker-src 'self' blob:`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');
 const headers = fs.readFileSync(path.join(root, 'public/_headers'), 'utf8').replace('__CSP__', csp);
 write('_headers', headers);
 // Pages Functions responses do not get _headers, so the CMS adds the same security headers itself (read from _cms/site.json).
